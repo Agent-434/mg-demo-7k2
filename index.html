@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <title>نموذج مُغِيث التجريبي</title>
-<meta name="claude:search" content="نموذج تفاعلي لتطبيق طوارئ عربي يتيح لذوي الإعاقة السمعية والنطقية إرسال بلاغ إلى غرفة عمليات الطوارئ بالكتابة أو بعبارات سريعة تُنطق آلياً، مع عرض رد المتلقي نصاً. يحتوي ثلاث شاشات: البدء السريع، المحادثة، والملخص المحفوظ محلياً، ولوحة عرض تشرح آلة الحالات والطبقات. تصميم أخضر زمردي بطاقات عالية التباين من اليمين إلى اليسار.">
+<meta name="claude:search" content="نموذج تفاعلي لتطبيق طوارئ عربي يتيح لذوي الإعاقة السمعية والنطقية إرسال بلاغ إلى غرفة عمليات الطوارئ بالكتابة أو بعبارات سريعة تُنطق آلياً، مع عرض رد المتلقي نصاً. يحتوي ثلاث شاشات: البدء السريع، المحادثة، والملخص المحفوظ محلياً، ولوحة عرض تشرح آلية الحالات والطبقات. تصميم أخضر زمردي بطاقات عالية التباين من اليمين إلى اليسار.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -66,7 +67,7 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
     </div>
 
     <div class="tabbody" id="tab-live" role="tabpanel">
-      <h2>آلة حالات الجلسة</h2>
+      <h2>آلية حالات الجلسة</h2>
       <p class="hint">تتحرك الحالات تلقائياً أثناء البلاغ. المميّز هو الحالة الحالية.</p>
       <ol class="states" id="states"></ol>
       <label class="snd"><input type="checkbox" id="sound" checked> تشغيل الصوت (النطق)</label>
@@ -79,7 +80,7 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
       <h2>ما الحقيقي وما المحاكى في هذا النموذج</h2>
       <p class="hint">كل طبقة معزولة خلف واجهة مجرّدة، فيُستبدل المحاكى بالتكامل الرسمي دون تغيير الشاشات.</p>
       <ul class="layers">
-        <li><div><b>آلة الحالات والأدوار</b><span class="pill ok">حقيقي</span></div><p>الانتقال بين الحالات والأدوار والمهلة التلقائية يعمل بالمنطق نفسه الذي ستحمله النسخة الرسمية.</p></li>
+        <li><div><b>آلية الحالات والأدوار</b><span class="pill ok">حقيقي</span></div><p>الانتقال بين الحالات والأدوار والمهلة التلقائية يعمل بالمنطق نفسه الذي ستحمله النسخة الرسمية.</p></li>
         <li><div><b>محوّلا الصوت (TTS / STT)</b><span class="pill mid">جزئي</span></div><p>النطق عبر محرك المتصفح إن توفّر صوت عربي. رد المتلقي المكتوب نص جاهز لكل سيناريو بدل تحويل صوت حقيقي.</p></li>
         <li><div><b>إدارة المكالمة وتوجيه الصوت</b><span class="pill sim">محاكى</span></div><p>الصوت يخرج من مكبر هذا الجهاز لا إلى خط المكالمة. النسخة الرسمية تحتاج ربطاً على مستوى النظام أو بوابة الطوارئ أو المشغل.</p></li>
         <li><div><b>الموقع والتخزين المحلي</b><span class="pill mid">جزئي</span></div><p>حفظ البلاغات والرقم المرجعي على الجهاز يعمل فعلاً. الإحداثيات والعنوان تجريبيان لأن المتصفح لا يمنح GPS هنا.</p></li>
@@ -198,6 +199,8 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
 .msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:13px;text-align:center;padding:2px 8px}
 .log.big .msg{font-size:20px}
 .log.big .msg.sys{font-size:14px}
+.chk{list-style:none;margin:6px 0 10px;padding:0}.chk li{margin:4px 0}.chk label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}.chk input{margin-top:4px;width:20px;height:20px;flex:none}
+.quick.cp button{border-style:dashed}
 .quick{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scroll-snap-type:x proximity;flex:none}
 .quick button{flex:none;scroll-snap-align:start;background:var(--card);border:1.5px solid var(--g);color:var(--g-d);border-radius:99px;padding:7px 14px;font-weight:600;min-height:44px;white-space:nowrap}
 .quick button:disabled{opacity:.45}
@@ -408,6 +411,14 @@ function renderHome(){
       }).join("")+
     '</div></div>'+
     '<button class="cta" data-act="start">ابدأ بلاغ 911</button>'+
+    '<div class="card"><h2>وضع iPhone: تجهيز مرة واحدة</h2><p class="note">يعمل مُغِيث على iPhone مع ميزتين من النظام: النطق المباشر لنطق ما تكتبه داخل المكالمة، والترجمة الفورية لقراءة رد المتلقي.</p>'+
+      '<ul class="chk">'+IPH.map(function(x,i){return '<li><label><input type="checkbox" data-chk="'+i+'"'+(store.get("chk"+i,false)?' checked':'')+'><span>'+x+'</span></label></li>'}).join("")+'</ul>'+
+      '<button class="ghost" data-act="copyintro">انسخ العبارة التعريفية والموقع</button>'+
+      '<p class="note">المحاكي لا يتصل بأي رقم حقيقي. الاتصال بالطوارئ يتم من تطبيق الهاتف نفسه.</p></div>'+
+    '<div class="card"><h2>اختبار الاستماع (تجريبي)</h2><p class="note">افتح مكبّر الصوت أثناء المكالمة ثم اضغط «ابدأ الاستماع». سيكتب التطبيق ما يلتقطه ميكروفون الهاتف.</p>'+
+      '<div class="gps"><button class="ghost" data-act="listen">ابدأ الاستماع</button><button class="ghost" data-act="listenstop">إيقاف</button></div>'+
+      '<p class="note" id="lsStatus" role="status">لم يبدأ الاستماع</p>'+
+      '<div id="lsOut" style="min-height:70px;border:1.5px solid #cfd8dc;border-radius:10px;padding:8px;background:#fff;font-size:16px" aria-live="polite"></div></div>'+
     '<p class="note" id="homeVoice" role="status"></p>'+
     '<div class="card"><h2>آخر البلاغات المحفوظة</h2>'+
       (rep.length?'<ul class="hist">'+rep.slice(0,3).map(function(r){
@@ -429,6 +440,7 @@ function renderChat(){
     '<div class="turn" id="turn" role="status" aria-live="polite"><div class="tl" id="tl"></div><div class="ts" id="ts"></div><div class="bar" id="bar" hidden><i></i></div></div>'+
     '<div class="line" id="line" data-dir=""><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span id="lineTxt">خط المكالمة (محاكى): صامت</span></div>'+
     '<div class="log" id="log" aria-live="polite"></div>'+
+    '<div class="quick cp"><button type="button" data-act="copyintro">انسخ العبارة والموقع للنطق المباشر</button><button type="button" data-act="copytxt">انسخ ما في الحقل</button></div>'+
     '<div class="quick" id="quick"></div>'+
     '<form class="comp" id="comp" autocomplete="off"><input id="txt" type="text" aria-label="اكتب رسالتك" placeholder="اكتب هنا..." maxlength="200"><button type="submit" id="sendBtn">انطق وأرسل</button></form>'+
     '<div class="tools"><button class="sim" id="simBtn" data-act="sim">محاكاة رد صوتي من متلقي البلاغ</button></div>'+
@@ -624,6 +636,10 @@ $("#app").addEventListener("click",function(e){
     case "geo":
       S.geo.lat+= (Math.random()-.5)*0.0006;S.geo.lng+=(Math.random()-.5)*0.0006;S.geo.acc=8+Math.floor(Math.random()*12);
       plog("موقع","تحديث الموقع التجريبي، الدقة ± "+S.geo.acc+" م");renderHome();break;
+    case "copyintro":copyText(MODES[S.mode].intro+" موقعي: "+S.geo.addr+".");break;
+    case "copytxt":var tx=$("#txt");copyText(tx&&tx.value?tx.value:"اكتب الرسالة أولاً");break;
+    case "listen":lsStart();break;
+    case "listenstop":lsStop();break;
     case "start":startCall();break;
     case "sim":operatorReply();break;
     case "end":endCall();break;
@@ -641,6 +657,58 @@ $("#app").addEventListener("input",function(e){
   S.compSince=Date.now();
   if(!S.typed){S.typed=true;plog("واجهة","رصد سلوكي: بدأت الكتابة بدل الكلام، الحالة المعتمدة "+MODES[S.mode].label)}
 });
+
+/* ---------- وضع iPhone ---------- */
+var IPH=["فعّل النطق المباشر: الإعدادات ← تسهيلات الاستخدام ← النطق المباشر","فعّل الترجمة الفورية: الإعدادات ← تسهيلات الاستخدام ← الترجمة الفورية","اضبط الاختصار: ثلاث ضغطات على زر الجانب تفتح النطق المباشر","احفظ العبارة التعريفية وعباراتك في العبارات المفضلة"];
+function copyText(t){
+  function ok(){toast("تم النسخ. الصقه في النطق المباشر")}
+  function fb(){
+    var ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;opacity:0;top:0";
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var r=false;try{r=document.execCommand("copy")}catch(e){}
+    document.body.removeChild(ta);
+    if(r)ok();else toast("تعذّر النسخ تلقائياً")
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb();
+}
+document.addEventListener("change",function(e){
+  var i=e.target&&e.target.dataset&&e.target.dataset.chk;
+  if(i!==undefined)store.set("chk"+i,e.target.checked);
+});
+
+/* ---------- اختبار الاستماع ---------- */
+var LS={rec:null,on:false,fin:"",n:0};
+function lsSet(t){var e=$("#lsStatus");if(e)e.textContent=t}
+function lsShow(interim){var o=$("#lsOut");if(o)o.textContent=(LS.fin+" "+(interim||"")).trim()}
+function lsStart(){
+  var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){lsSet("هذا المتصفح لا يدعم التعرف على الكلام. جرّب Safari.");return}
+  if(LS.on){return}
+  LS.fin="";LS.n=0;lsShow("");
+  var r=new R();LS.rec=r;
+  r.lang="ar-SA";r.continuous=true;r.interimResults=true;
+  r.onstart=function(){LS.on=true;lsSet("يستمع الآن... تحدّث أو دع المتلقي يتكلم عبر السبيكر")};
+  r.onresult=function(e){
+    var interim="";
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      var tr=e.results[i][0].transcript;
+      if(e.results[i].isFinal){LS.fin+=(LS.fin?" ":"")+tr.trim();LS.n++}else interim+=tr;
+    }
+    lsShow(interim);
+  };
+  r.onerror=function(e){
+    var m={"not-allowed":"الميكروفون غير مسموح. اسمح له من إعدادات الموقع، أو منعه النظام أثناء المكالمة.","service-not-allowed":"خدمة التعرف غير مسموحة (قد يمنعها النظام أثناء المكالمة).","no-speech":"لم يُسمع كلام. قرّب الهاتف أو ارفع صوت السبيكر.","audio-capture":"تعذّر التقاط الصوت، قد يكون الميكروفون مشغولاً بالمكالمة.","network":"يلزم اتصال بالإنترنت لهذه الخدمة.","aborted":"توقف الاستماع."};
+    lsSet("خطأ: "+(m[e.error]||e.error));
+  };
+  r.onend=function(){
+    if(LS.on&&LS.rec===r){try{r.start()}catch(x){LS.on=false;lsSet("توقف الاستماع. اضغط ابدأ مرة أخرى.")}}
+  };
+  try{r.start()}catch(x){lsSet("تعذّر البدء: "+x.message)}
+}
+function lsStop(){
+  LS.on=false;if(LS.rec){try{LS.rec.stop()}catch(x){}}
+  lsSet("تم الإيقاف. عدد الجمل المكتوبة: "+LS.n);
+}
 
 /* ---------- البدء ---------- */
 drawStates();voiceStatus();
