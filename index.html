@@ -78,10 +78,10 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
     </div>
 
     <div class="tabbody" id="tab-relay" role="tabpanel" hidden>
-      <h2>شاشة موظف مركز الترحيل (محاكاة)</h2>
-      <p class="hint">فعّل «مركز الترحيل» من الصفحة الرئيسية للهاتف ثم ابدأ بلاغاً، وستظهر هنا شاشة الموظف: ما يصله من المبلّغ، وما ينطقه إلى 911، وما يرد به المتلقي.</p>
-      <div class="rlHead" id="rlHead">لا يوجد بلاغ جارٍ</div>
-      <ol class="rlLog" id="rlLog"></ol>
+      <h2>مركز الترحيل نظام مستقل</h2>
+      <p class="hint">شاشة الموظف صفحة منفصلة عن تطبيق المبلّغ. افتحها في نافذة أخرى من المتصفح نفسه، ثم فعّل «مركز ترحيل مُغِيث» في الهاتف وابدأ بلاغاً. ما تكتبه يصل للموظف، وما يكتبه الموظف يعود إليك.</p>
+      <p><a class="ghost" style="display:inline-block;text-decoration:none" href="relay.html" target="_blank" rel="noopener">فتح شاشة الموظف في نافذة جديدة</a></p>
+      <p class="hint">الربط في هذا النموذج بين نافذتين في المتصفح نفسه. الربط بين جهازين مختلفين يحتاج خادماً، وهو من متطلبات النسخة الفعلية.</p>
     </div>
 
     <div class="tabbody" id="tab-layers" role="tabpanel" hidden>
@@ -523,28 +523,52 @@ function setStatus(m,s){m.status=s;var el=msgEls[m.id];if(el)el.innerHTML=body(m
 /* ---------- مركز الترحيل (محاكاة) ---------- */
 function isRelay(){return !!store.get("relay",false)}
 var RL={
+  hub:function(){try{var v=JSON.parse(localStorage.getItem("mughith.relayHub"));if(v&&v.sessions&&v.msgs)return v}catch(e){}return RL.mem||{sessions:{},msgs:[]}},
+  save:function(h){RL.mem=h;try{localStorage.setItem("mughith.relayHub",JSON.stringify(h))}catch(e){}},
+  seen:{},
   reset:function(){
-    var l=$("#rlLog");if(l)l.innerHTML="";
-    var hd=$("#rlHead");if(!hd||!S.session)return;
-    hd.innerHTML="<b>بلاغ رقم "+esc(S.session.ref)+"</b><br>حالة المبلّغ: "+esc(MODES[S.session.mode].label)+" · السيناريو: "+esc(SC[S.session.scenario].label)+"<br>الموقع الواصل: "+esc(S.geo.addr)+" ("+coords(S.geo)+")";
-    var b=document.querySelector('[data-tab="relay"]');if(b)b.click();
+    if(!isRelay()||!S.session)return;
+    var h=RL.hub(),sid=S.session.id;
+    h.sessions[sid]={ref:S.session.ref,modeLabel:MODES[S.session.mode].label,scLabel:SC[S.session.scenario].label,addr:S.geo.addr,coords:coords(S.geo),ended:false};
+    var ids=Object.keys(h.sessions).sort(function(a,b){return b-a}).slice(0,6);
+    Object.keys(h.sessions).forEach(function(k){if(ids.indexOf(k)<0)delete h.sessions[k]});
+    h.msgs=h.msgs.filter(function(m){return ids.indexOf(String(m.sid))>=0});
+    RL.save(h);RL.seen={};
+    clearInterval(RL.t);RL.t=setInterval(RL.poll,800);
   },
-  add:function(kind,text){
-    if(!isRelay())return;
-    var l=$("#rlLog");if(!l)return;
-    var t={from:"يصل من المبلّغ (نص)",say:"الموظف ينطق إلى 911",r911:"المتلقي في 911 يرد صوتياً",to:"الموظف يكتب الرد للمبلّغ"}[kind];
-    var li=document.createElement("li");li.className=kind;
-    li.innerHTML="<small>"+t+"</small>"+esc(text);
-    l.appendChild(li);
-    li.scrollIntoView({block:"nearest"});
+  end:function(){
+    clearInterval(RL.t);
+    if(!isRelay()||!S.session)return;
+    var h=RL.hub(),x=h.sessions[S.session.id];if(x){x.ended=true;RL.save(h)}
   },
-  pass:function(text){
-    if(!isRelay())return;
-    RL.add("from",text);
-    setTimeout(function(){RL.add("say",text)},900);
+  pass:function(m){
+    if(!isRelay()||!S.session||!m)return;
+    var h=RL.hub(),id=S.session.id+"-"+m.id;
+    m.rid=id;
+    h.msgs.push({id:id,sid:S.session.id,from:"rep",kind:"msg",text:m.text,ts:Date.now(),ack:false});
+    RL.save(h);
+  },
+  poll:function(){
+    if(!S.session||S.screen!=="chat"){return}
+    var h=RL.hub(),sid=S.session.id,changed=false;
+    h.msgs.forEach(function(x){
+      if(String(x.sid)!==String(sid)||x.from!=="emp"||RL.seen[x.id])return;
+      RL.seen[x.id]=1;
+      if(x.kind==="ack"){
+        S.session.msgs.forEach(function(m){if(m.rid===x.ref)setStatus(m,"نطقها الموظف إلى 911")});
+      }else if(x.kind==="reply"){
+        addMsg("in",x.text,{status:"وصل عبر مركز الترحيل"});
+        plog("نص","وصل رد المتلقي عبر مركز الترحيل: "+x.text.slice(0,28));
+        if(S.state==="ListeningAndTranscribing"||S.state==="Composing"){
+          if(MODES[S.mode].alerts){flash()}
+          if(S.state==="ListeningAndTranscribing"){setLine(null);go("Composing");S.compSince=Date.now();S.typed=false}
+        }
+        updateChat();
+      }
+    });
   }
 };
-function sentLbl(){return isRelay()?"نقلها مركز الترحيل إلى 911":"وصلت كتابةً"}
+function sentLbl(){return isRelay()?"أُرسلت إلى مركز الترحيل":"وصلت كتابةً"}
 
 /* ---------- وضع النص الفوري RTT ---------- */
 function isRtt(){return !!(store.get("rtt",false)||store.get("relay",false))}
@@ -573,19 +597,20 @@ async function startCall(){
   plog("مكالمة","بدء اتصال خلوي عادي (محاكى) باسم "+MODES[S.mode].label);
   S.state="IntroSpeaking";drawStates();plog("حالة","الانتقال إلى IntroSpeaking");
   renderChat();RL.reset();
-  addMsg("sys",isRelay()?"أرسل البلاغ بالنص إلى مركز ترحيل مُغِيث، وسينقله الموظف إلى 911 بصوته (محاكى).":"اتصال خلوي عادي بدون إنترنت (محاكى). تبدأ العبارة التعريفية من المبلّغ الآن.");
+  addMsg("sys",isRelay()?"يُرسل بلاغك نصاً إلى مركز ترحيل مُغِيث، وينقله الموظف إلى 911 بصوته. افتح شاشة الموظف (relay.html) في نافذة أخرى.":"اتصال خلوي عادي بدون إنترنت (محاكى). تبدأ العبارة التعريفية من المبلّغ الآن.");
   setLine("out");
   var intro=MODES[S.session.mode].intro;
   if(isRelay())intro=intro.replace("سيصلك كلامه بصوت آلي","أنا موظف ترحيل مُغِيث وسأنقل لك كلامه").replace("ورده يصل إليه نصاً","وأنقل ردك إليه كتابةً");
   var m=addMsg("out",intro,{kind:"intro"});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة العبارة التعريفية بالنص الفوري":"نطق العبارة التعريفية");
   await deliver(m,intro);
   if(!alive(sid))return;
-  setStatus(m,isRtt()?sentLbl():"نُطقت للمتلقي");RL.pass(intro);
+  setStatus(m,isRtt()?sentLbl():"نُطقت للمتلقي");RL.pass(m);
   var lm=addMsg("out","موقعي: "+S.geo.addr+".",{auto:true});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة الموقع تلقائياً":"نطق الموقع تلقائياً");
   await deliver(lm,"موقعي: "+S.geo.addr+".");
   if(!alive(sid))return;
-  setStatus(lm,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(lm.text);setLine(null);
+  setStatus(lm,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(lm);setLine(null);
   go("ListeningAndTranscribing");
+  if(S.session.msgs.some(function(x){return x.who==="in"})){go("Composing");updateChat()}
   CL.start();
   S.compSince=Date.now();
   S.tick=setInterval(tickGrace,1000);
@@ -600,7 +625,7 @@ async function doSend(text,auto){
   go("SpeakingToCall");setLine("out");plog(isRtt()?"نص":"صوت",(isRtt()?"إرسال نصي فوري: ":"نطق إلى المكالمة: ")+text.slice(0,28));
   await deliver(m,text,28);
   if(!alive(sid))return;
-  setStatus(m,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(text);setLine(null);
+  setStatus(m,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(m);setLine(null);
   var pv=$("#rttPrev");if(pv)pv.textContent="";
   go("ListeningAndTranscribing");
 }
@@ -614,12 +639,10 @@ async function operatorReply(){
   updateChat();
   if(isRtt()){
     setLine("in");plog("نص","استقبال نص المتلقي أثناء كتابته (RTT محاكى)");
-    if(isRelay()){RL.add("r911",text);await sleep(900)}
     var rm=addMsg("in","",{status:isRelay()?"الموظف يكتب الرد...":"يكتب الآن..."});
     await typeInto(rm,text,55);
     if(!alive(sid))return;
     setStatus(rm,isRelay()?"وصل عبر مركز الترحيل":"وصل كتابةً");
-    RL.add("to",text);
     if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
     setLine(null);
     if(S.replyIdx>=sc.replies.length)addMsg("sys","انتهى السيناريو التجريبي. يمكنك الرد أو إنهاء البلاغ وحفظه.");
@@ -655,6 +678,7 @@ function tickGrace(){
 
 function endCall(){
   if(!S.session)return;
+  RL.end();
   CL.stop();
   stopSpeech();
   if(S.tick){clearInterval(S.tick);S.tick=null}
