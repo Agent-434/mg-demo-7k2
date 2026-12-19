@@ -80,8 +80,9 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
     <div class="tabbody" id="tab-relay" role="tabpanel" hidden>
       <h2>مركز الترحيل نظام مستقل</h2>
       <p class="hint">شاشة الموظف صفحة منفصلة عن تطبيق المبلّغ. افتحها في نافذة أخرى من المتصفح نفسه، ثم فعّل «مركز ترحيل مُغِيث» في الهاتف وابدأ بلاغاً. ما تكتبه يصل للموظف، وما يكتبه الموظف يعود إليك.</p>
+      <p class="hint">رمز الجلسة الحالي: <b id="rlCode" style="direction:ltr;display:inline-block">لا يوجد</b></p>
       <p><a class="ghost" style="display:inline-block;text-decoration:none" href="relay.html" target="_blank" rel="noopener">فتح شاشة الموظف في نافذة جديدة</a></p>
-      <p class="hint">الربط في هذا النموذج بين نافذتين في المتصفح نفسه. الربط بين جهازين مختلفين يحتاج خادماً، وهو من متطلبات النسخة الفعلية.</p>
+      <p class="hint">يعمل الربط بين نافذتين في المتصفح نفسه، وبين جهازين مختلفين عبر رمز الجلسة (يحتاج إنترنت). تمر الرسائل عبر خدمة عامة، فلا تكتب بيانات حقيقية.</p>
     </div>
 
     <div class="tabbody" id="tab-layers" role="tabpanel" hidden>
@@ -523,49 +524,74 @@ function setStatus(m,s){m.status=s;var el=msgEls[m.id];if(el)el.innerHTML=body(m
 /* ---------- مركز الترحيل (محاكاة) ---------- */
 function isRelay(){return !!store.get("relay",false)}
 var RL={
+  base:function(){return window.NTFY_BASE||"https://ntfy.sh"},
+  code:"",es:null,seen:{},
   hub:function(){try{var v=JSON.parse(localStorage.getItem("mughith.relayHub"));if(v&&v.sessions&&v.msgs)return v}catch(e){}return RL.mem||{sessions:{},msgs:[]}},
   save:function(h){RL.mem=h;try{localStorage.setItem("mughith.relayHub",JSON.stringify(h))}catch(e){}},
-  seen:{},
+  post:function(o){
+    if(!RL.code)return;
+    try{fetch(RL.base()+"/mughith-demo-"+RL.code,{method:"POST",body:JSON.stringify(o)}).catch(function(){})}catch(e){}
+  },
+  open:function(){
+    if(RL.es){try{RL.es.close()}catch(e){}RL.es=null}
+    if(!RL.code||!window.EventSource)return;
+    try{
+      var es=new EventSource(RL.base()+"/mughith-demo-"+RL.code+"/sse?since=all");RL.es=es;
+      es.onmessage=function(e){
+        try{var d=JSON.parse(e.data);if(d.event!=="message")return;var x=JSON.parse(d.message);if(x&&x.from==="emp")RL.apply(x)}catch(err){}
+      };
+    }catch(e){}
+  },
   reset:function(){
     if(!isRelay()||!S.session)return;
     var h=RL.hub(),sid=S.session.id;
-    h.sessions[sid]={ref:S.session.ref,modeLabel:MODES[S.session.mode].label,scLabel:SC[S.session.scenario].label,addr:S.geo.addr,coords:coords(S.geo),ended:false};
+    var meta={ref:S.session.ref,modeLabel:MODES[S.session.mode].label,scLabel:SC[S.session.scenario].label,addr:S.geo.addr,coords:coords(S.geo),ended:false};
+    h.sessions[sid]=meta;
     var ids=Object.keys(h.sessions).sort(function(a,b){return b-a}).slice(0,6);
     Object.keys(h.sessions).forEach(function(k){if(ids.indexOf(k)<0)delete h.sessions[k]});
     h.msgs=h.msgs.filter(function(m){return ids.indexOf(String(m.sid))>=0});
     RL.save(h);RL.seen={};
+    var c="";var al="abcdefghjkmnpqrstuvwxyz23456789";for(var i=0;i<6;i++)c+=al[Math.floor(Math.random()*al.length)];
+    RL.code=c;
+    RL.post({from:"rep",kind:"session",sid:sid,meta:meta,ts:Date.now()});
+    RL.open();
+    addMsg("sys","رمز الجلسة لشاشة الموظف: "+c+". أدخله في relay.html على الجهاز الآخر، أو افتح الشاشة في نافذة أخرى من هذا المتصفح.");
+    var cb=$("#rlCode");if(cb)cb.textContent=c;
     clearInterval(RL.t);RL.t=setInterval(RL.poll,800);
   },
   end:function(){
     clearInterval(RL.t);
     if(!isRelay()||!S.session)return;
     var h=RL.hub(),x=h.sessions[S.session.id];if(x){x.ended=true;RL.save(h)}
+    RL.post({from:"rep",kind:"end",sid:S.session.id,ts:Date.now()});
   },
   pass:function(m){
     if(!isRelay()||!S.session||!m)return;
     var h=RL.hub(),id=S.session.id+"-"+m.id;
     m.rid=id;
-    h.msgs.push({id:id,sid:S.session.id,from:"rep",kind:"msg",text:m.text,ts:Date.now(),ack:false});
+    var o={id:id,sid:S.session.id,from:"rep",kind:"msg",text:m.text,ts:Date.now(),ack:false};
+    h.msgs.push(o);
     RL.save(h);
+    RL.post(o);
+  },
+  apply:function(x){
+    if(!S.session||String(x.sid)!==String(S.session.id)||x.from!=="emp"||RL.seen[x.id])return;
+    RL.seen[x.id]=1;
+    if(x.kind==="ack"){
+      S.session.msgs.forEach(function(m){if(m.rid===x.ref)setStatus(m,"نطقها الموظف إلى 911")});
+    }else if(x.kind==="reply"){
+      addMsg("in",x.text,{status:"وصل عبر مركز الترحيل"});
+      plog("نص","وصل رد المتلقي عبر مركز الترحيل: "+x.text.slice(0,28));
+      if(S.state==="ListeningAndTranscribing"||S.state==="Composing"){
+        if(MODES[S.mode].alerts){flash()}
+        if(S.state==="ListeningAndTranscribing"){setLine(null);go("Composing");S.compSince=Date.now();S.typed=false}
+      }
+      updateChat();
+    }
   },
   poll:function(){
-    if(!S.session||S.screen!=="chat"){return}
-    var h=RL.hub(),sid=S.session.id,changed=false;
-    h.msgs.forEach(function(x){
-      if(String(x.sid)!==String(sid)||x.from!=="emp"||RL.seen[x.id])return;
-      RL.seen[x.id]=1;
-      if(x.kind==="ack"){
-        S.session.msgs.forEach(function(m){if(m.rid===x.ref)setStatus(m,"نطقها الموظف إلى 911")});
-      }else if(x.kind==="reply"){
-        addMsg("in",x.text,{status:"وصل عبر مركز الترحيل"});
-        plog("نص","وصل رد المتلقي عبر مركز الترحيل: "+x.text.slice(0,28));
-        if(S.state==="ListeningAndTranscribing"||S.state==="Composing"){
-          if(MODES[S.mode].alerts){flash()}
-          if(S.state==="ListeningAndTranscribing"){setLine(null);go("Composing");S.compSince=Date.now();S.typed=false}
-        }
-        updateChat();
-      }
-    });
+    if(!S.session||S.screen!=="chat")return;
+    RL.hub().msgs.forEach(function(x){if(x.from==="emp")RL.apply(x)});
   }
 };
 function sentLbl(){return isRelay()?"أُرسلت إلى مركز الترحيل":"وصلت كتابةً"}

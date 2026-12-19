@@ -50,6 +50,14 @@ input[type=text]{flex:1;min-width:0;border:1.5px solid var(--line);border-radius
   <div><h1>مركز ترحيل مُغِيث: شاشة الموظف</h1><div class="sub">نموذج تجريبي مستقل عن تطبيق المبلّغ</div></div>
   <span class="badge">محاكاة، لا تتصل بخدمات الطوارئ</span>
 </header>
+<div class="card" style="max-width:1068px;margin:16px auto 0" id="netBox">
+  <form id="cf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0">
+    <label for="code" style="font-weight:700">رمز جلسة المبلّغ (من جهاز آخر):</label>
+    <input type="text" id="code" dir="ltr" placeholder="مثال: k4m9x2" autocomplete="off" maxlength="12" style="max-width:180px;flex:none">
+    <button class="btn" type="submit">اتصال</button>
+    <span id="netSt" style="font-size:14px;color:var(--muted)">غير متصل. البلاغات من النافذة نفسها تظهر دون رمز.</span>
+  </form>
+</div>
 <main>
   <section class="card" aria-label="البلاغات الواردة">
     <h2>البلاغات الواردة</h2>
@@ -70,6 +78,29 @@ var mem={sessions:{},msgs:[]};
 function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sessions&&v.msgs)return v}catch(e){}return mem}
 function save(h){mem=h;try{localStorage.setItem(KEY,JSON.stringify(h))}catch(e){}}
 var cur=null,seen={};
+var Net={code:"",es:null,
+  base:function(){return window.NTFY_BASE||"https://ntfy.sh"},
+  post:function(o){if(!Net.code)return;try{fetch(Net.base()+"/mughith-demo-"+Net.code,{method:"POST",body:JSON.stringify(o)}).catch(function(){})}catch(e){}},
+  connect:function(code){
+    Net.code=code;if(Net.es){try{Net.es.close()}catch(e){}}
+    if(!window.EventSource){$("#netSt").textContent="المتصفح لا يدعم الاتصال المباشر.";return}
+    var es=new EventSource(Net.base()+"/mughith-demo-"+code+"/sse?since=all");Net.es=es;
+    es.onopen=function(){$("#netSt").textContent="متصل بالجلسة "+code+". بانتظار بلاغ المبلّغ..."};
+    es.onerror=function(){$("#netSt").textContent="تعذّر الاتصال، يعيد المحاولة..."};
+    es.onmessage=function(e){
+      try{
+        var d=JSON.parse(e.data);if(d.event!=="message")return;
+        var x=JSON.parse(d.message);if(!x||x.from!=="rep")return;
+        var h=load();
+        if(x.kind==="session"){h.sessions[x.sid]=x.meta;if(!cur)cur=String(x.sid)}
+        else if(x.kind==="msg"){if(!h.msgs.some(function(m){return m.id===x.id}))h.msgs.push(x)}
+        else if(x.kind==="end"){if(h.sessions[x.sid])h.sessions[x.sid].ended=true}
+        save(h);render();
+        $("#netSt").textContent="متصل بالجلسة "+code+". وصل بلاغ.";
+      }catch(err){}
+    };
+  }
+};
 function render(){
   var h=load(),ids=Object.keys(h.sessions).sort(function(a,b){return b-a});
   var q=$("#queue");
@@ -108,7 +139,7 @@ function send(text){
   text=(text||"").trim();if(!text||!cur)return;
   var h=load();
   h.msgs.push({id:cur+"-e"+Date.now(),sid:cur,from:"emp",kind:"reply",text:text,ts:Date.now()});
-  save(h);render();
+  save(h);Net.post(h.msgs[h.msgs.length-1]);render();
 }
 document.addEventListener("click",function(e){
   var q=e.target.closest("[data-sid]");
@@ -118,10 +149,11 @@ document.addEventListener("click",function(e){
     var h=load();
     h.msgs.forEach(function(m){if(m.id===a.dataset.ack)m.ack=true});
     h.msgs.push({id:a.dataset.ack+"-ack",sid:cur,from:"emp",kind:"ack",ref:a.dataset.ack,ts:Date.now()});
-    save(h);render();
+    save(h);Net.post(h.msgs[h.msgs.length-1]);render();
   }
 });
 document.addEventListener("submit",function(e){
+  if(e.target.id==="cf"){e.preventDefault();var c=$("#code").value.trim().toLowerCase();if(c)Net.connect(c);return}
   if(e.target.id!=="rf")return;e.preventDefault();
   var i=$("#reply"),v=i.value;i.value="";send(v);
 });
