@@ -62,6 +62,7 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
   <aside class="panel" aria-label="لوحة العرض">
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-tab="live" id="tb-live">الحالة المباشرة</button>
+      <button role="tab" aria-selected="false" data-tab="relay" id="tb-relay">مركز الترحيل</button>
       <button role="tab" aria-selected="false" data-tab="layers" id="tb-layers">الطبقات</button>
       <button role="tab" aria-selected="false" data-tab="about" id="tb-about">عن المنظومة</button>
     </div>
@@ -74,6 +75,13 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
       <p class="hint" id="voiceStat"></p>
       <h2>سجل الأحداث</h2>
       <ol class="evlog" id="evlog"></ol>
+    </div>
+
+    <div class="tabbody" id="tab-relay" role="tabpanel" hidden>
+      <h2>شاشة موظف مركز الترحيل (محاكاة)</h2>
+      <p class="hint">فعّل «مركز الترحيل» من الصفحة الرئيسية للهاتف ثم ابدأ بلاغاً، وستظهر هنا شاشة الموظف: ما يصله من المبلّغ، وما ينطقه إلى 911، وما يرد به المتلقي.</p>
+      <div class="rlHead" id="rlHead">لا يوجد بلاغ جارٍ</div>
+      <ol class="rlLog" id="rlLog"></ol>
     </div>
 
     <div class="tabbody" id="tab-layers" role="tabpanel" hidden>
@@ -201,6 +209,16 @@ h1,h2,h3,p{margin:0;text-wrap:balance}
 .log.big .msg.sys{font-size:14px}
 .chk{list-style:none;margin:6px 0 10px;padding:0}.chk li{margin:4px 0}.chk label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}.chk input{margin-top:4px;width:20px;height:20px;flex:none}
 .quick.cp button{border-style:dashed}
+.chkrow{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;margin:6px 0 10px}.chkrow input{margin-top:4px;width:20px;height:20px;flex:none}
+.rttPrev{margin:0 12px 6px;padding:8px 10px;border:1.5px dashed var(--g);border-radius:10px;background:#fff;font-size:14px;min-height:24px}
+.rlHead{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.7}
+.rlLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rlLog li{border-radius:12px;padding:9px 12px;font-size:15px;line-height:1.6;border:1.5px solid}
+.rlLog li small{display:block;font-size:12px;font-weight:700;margin-bottom:2px;opacity:.85}
+.rlLog .from{background:#e8f5ef;border-color:#9fd3bd}
+.rlLog .say{background:#e8f0fb;border-color:#a9c3ec}
+.rlLog .r911{background:#fff3e0;border-color:#f0c98a}
+.rlLog .to{background:#f1f1f6;border-color:#c9c9d8}
 .quick{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scroll-snap-type:x proximity;flex:none}
 .quick button{flex:none;scroll-snap-align:start;background:var(--card);border:1.5px solid var(--g);color:var(--g-d);border-radius:99px;padding:7px 14px;font-weight:600;min-height:44px;white-space:nowrap}
 .quick button:disabled{opacity:.45}
@@ -312,7 +330,7 @@ function go(st){
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-tab]");if(!b)return;
   document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b?"true":"false")});
-  ["live","layers","about"].forEach(function(n){$("#tab-"+n).hidden=(n!==b.dataset.tab)});
+  ["live","relay","layers","about"].forEach(function(n){$("#tab-"+n).hidden=(n!==b.dataset.tab)});
 });
 $("#sound").addEventListener("change",function(e){
   soundOn=e.target.checked;if(!soundOn&&window.speechSynthesis){try{speechSynthesis.cancel()}catch(x){}}
@@ -354,7 +372,8 @@ function ctx(){
 function speak(text,pitch){
   return new Promise(function(res){
     var est=Math.min(3600,Math.max(1200,text.length*40)),done=false;
-    function fin(){if(!done){done=true;res()}}
+    CL.pause();
+    function fin(){if(!done){done=true;CL.resume();res()}}
     if(!soundOn||!window.speechSynthesis){setTimeout(fin,est);return}
     var v=arVoice();
     if(!v&&!warned){warned=true;toast("لا يوجد صوت عربي على هذا الجهاز، فسيظهر النص دون نطق")}
@@ -389,6 +408,7 @@ function coords(g){return g.lat.toFixed(5)+", "+g.lng.toFixed(5)}
 
 /* ---------- الشاشة 1: البدء السريع ---------- */
 function renderHome(){
+  CL.stop();
   S.screen="home";
   if(S.tick){clearInterval(S.tick);S.tick=null}
   if(S.state!=="Idle"){S.state="Idle";drawStates()}
@@ -413,6 +433,8 @@ function renderHome(){
     '<button class="cta" data-act="start">ابدأ بلاغ 911</button>'+
     '<div class="card"><h2>وضع iPhone: تجهيز مرة واحدة</h2><p class="note">يعمل مُغِيث على iPhone مع ميزتين من النظام: النطق المباشر لنطق ما تكتبه داخل المكالمة، والترجمة الفورية لقراءة رد المتلقي.</p>'+
       '<ul class="chk">'+IPH.map(function(x,i){return '<li><label><input type="checkbox" data-chk="'+i+'"'+(store.get("chk"+i,false)?' checked':'')+'><span>'+x+'</span></label></li>'}).join("")+'</ul>'+
+      '<label class="chkrow"><input type="checkbox" id="relayTog"'+(isRelay()?' checked':'')+'><span><b>مركز ترحيل مُغِيث (محاكاة)</b>: يكتب المبلّغ، وينطق الموظف إلى 911، ويصلك الرد مكتوباً. تظهر شاشة الموظف في لوحة العرض.</span></label>'+
+      '<label class="chkrow"><input type="checkbox" id="rttTog"'+(isRtt()?' checked':'')+'><span><b>وضع النص الفوري (RTT)</b> بدلاً من النطق: يصل ما تكتبه حرفاً حرفاً، ويصل رد المتلقي مكتوباً كذلك.</span></label>'+
       '<button class="ghost" data-act="copyintro">انسخ العبارة التعريفية والموقع</button>'+
       '<p class="note">المحاكي لا يتصل بأي رقم حقيقي. الاتصال بالطوارئ يتم من تطبيق الهاتف نفسه.</p></div>'+
     '<div class="card"><h2>اختبار الاستماع (تجريبي)</h2><p class="note">افتح مكبّر الصوت أثناء المكالمة ثم اضغط «ابدأ الاستماع». سيكتب التطبيق ما يلتقطه ميكروفون الهاتف.</p>'+
@@ -442,15 +464,17 @@ function renderChat(){
     '<div class="log" id="log" aria-live="polite"></div>'+
     '<div class="quick cp"><button type="button" data-act="copyintro">انسخ العبارة والموقع للنطق المباشر</button><button type="button" data-act="copytxt">انسخ ما في الحقل</button></div>'+
     '<div class="quick" id="quick"></div>'+
+    '<div class="rttPrev" id="rttPrevBox" hidden><b>يراه المتلقي الآن:</b> <span id="rttPrev"></span></div>'+
     '<form class="comp" id="comp" autocomplete="off"><input id="txt" type="text" aria-label="اكتب رسالتك" placeholder="اكتب هنا..." maxlength="200"><button type="submit" id="sendBtn">انطق وأرسل</button></form>'+
-    '<div class="tools"><button class="sim" id="simBtn" data-act="sim">محاكاة رد صوتي من متلقي البلاغ</button></div>'+
+    '<div class="tools"><button class="ghost" id="liveBtn" data-act="togglelisten" aria-pressed="true">الاستماع إلى المتلقي</button><button class="sim" id="simBtn" data-act="sim">محاكاة رد صوتي من متلقي البلاغ</button></div>'+
   '</div>';
   var q=$("#quick");
   q.innerHTML=sc.phrases.concat(COMMON).map(function(p){
     return '<button type="button" data-phrase="'+esc(p)+'">'+esc(p)+'</button>';
   }).join("");
   S.session.msgs.forEach(function(x){drawMsg(x)});
-  updateChat();
+  updateChat();CL.draw();
+  var pb=$("#rttPrevBox");if(pb)pb.hidden=!isRtt();
 }
 function updateChat(){
   if(S.screen!=="chat")return;
@@ -496,6 +520,50 @@ function body(m){
 }
 function setStatus(m,s){m.status=s;var el=msgEls[m.id];if(el)el.innerHTML=body(m)}
 
+/* ---------- مركز الترحيل (محاكاة) ---------- */
+function isRelay(){return !!store.get("relay",false)}
+var RL={
+  reset:function(){
+    var l=$("#rlLog");if(l)l.innerHTML="";
+    var hd=$("#rlHead");if(!hd||!S.session)return;
+    hd.innerHTML="<b>بلاغ رقم "+esc(S.session.ref)+"</b><br>حالة المبلّغ: "+esc(MODES[S.session.mode].label)+" · السيناريو: "+esc(SC[S.session.scenario].label)+"<br>الموقع الواصل: "+esc(S.geo.addr)+" ("+coords(S.geo)+")";
+    var b=document.querySelector('[data-tab="relay"]');if(b)b.click();
+  },
+  add:function(kind,text){
+    if(!isRelay())return;
+    var l=$("#rlLog");if(!l)return;
+    var t={from:"يصل من المبلّغ (نص)",say:"الموظف ينطق إلى 911",r911:"المتلقي في 911 يرد صوتياً",to:"الموظف يكتب الرد للمبلّغ"}[kind];
+    var li=document.createElement("li");li.className=kind;
+    li.innerHTML="<small>"+t+"</small>"+esc(text);
+    l.appendChild(li);
+    li.scrollIntoView({block:"nearest"});
+  },
+  pass:function(text){
+    if(!isRelay())return;
+    RL.add("from",text);
+    setTimeout(function(){RL.add("say",text)},900);
+  }
+};
+function sentLbl(){return isRelay()?"نقلها مركز الترحيل إلى 911":"وصلت كتابةً"}
+
+/* ---------- وضع النص الفوري RTT ---------- */
+function isRtt(){return !!(store.get("rtt",false)||store.get("relay",false))}
+async function typeInto(m,text,ms){
+  var sp=null,n=0;
+  for(var i=1;i<=text.length;i++){
+    if(!S.session)return;
+    var el=msgEls[m.id];if(!el)return;
+    sp=el.querySelector("span");if(sp)sp.textContent=text.slice(0,i);
+    var log=$("#log");if(log)log.scrollTop=log.scrollHeight;
+    await sleep(ms||38);
+  }
+  m.text=text;
+}
+async function deliver(m,text,ms){
+  if(isRtt()){m.text="";var el=msgEls[m.id];if(el){var sp=el.querySelector("span");if(sp)sp.textContent=""}await typeInto(m,text,ms)}
+  else await speak(text);
+}
+
 /* ---------- سير البلاغ ---------- */
 async function startCall(){
   unlockSpeech();
@@ -504,19 +572,21 @@ async function startCall(){
   S.session={id:sid,ref:makeRef(),startedAt:sid,mode:S.mode,scenario:S.scenario,geo:Object.assign({},S.geo),msgs:[]};
   plog("مكالمة","بدء اتصال خلوي عادي (محاكى) باسم "+MODES[S.mode].label);
   S.state="IntroSpeaking";drawStates();plog("حالة","الانتقال إلى IntroSpeaking");
-  renderChat();
-  addMsg("sys","اتصال خلوي عادي بدون إنترنت (محاكى). تبدأ العبارة التعريفية من المبلّغ الآن.");
+  renderChat();RL.reset();
+  addMsg("sys",isRelay()?"أرسل البلاغ بالنص إلى مركز ترحيل مُغِيث، وسينقله الموظف إلى 911 بصوته (محاكى).":"اتصال خلوي عادي بدون إنترنت (محاكى). تبدأ العبارة التعريفية من المبلّغ الآن.");
   setLine("out");
   var intro=MODES[S.session.mode].intro;
-  var m=addMsg("out",intro,{kind:"intro"});plog("صوت","نطق العبارة التعريفية");
-  await speak(intro);
+  if(isRelay())intro=intro.replace("سيصلك كلامه بصوت آلي","أنا موظف ترحيل مُغِيث وسأنقل لك كلامه").replace("ورده يصل إليه نصاً","وأنقل ردك إليه كتابةً");
+  var m=addMsg("out",intro,{kind:"intro"});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة العبارة التعريفية بالنص الفوري":"نطق العبارة التعريفية");
+  await deliver(m,intro);
   if(!alive(sid))return;
-  setStatus(m,"نُطقت للمتلقي");
-  var lm=addMsg("out","موقعي: "+S.geo.addr+".",{auto:true});plog("صوت","نطق الموقع تلقائياً");
-  await speak(lm.text);
+  setStatus(m,isRtt()?sentLbl():"نُطقت للمتلقي");RL.pass(intro);
+  var lm=addMsg("out","موقعي: "+S.geo.addr+".",{auto:true});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة الموقع تلقائياً":"نطق الموقع تلقائياً");
+  await deliver(lm,"موقعي: "+S.geo.addr+".");
   if(!alive(sid))return;
-  setStatus(lm,"نُطق للمتلقي");setLine(null);
+  setStatus(lm,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(lm.text);setLine(null);
   go("ListeningAndTranscribing");
+  CL.start();
   S.compSince=Date.now();
   S.tick=setInterval(tickGrace,1000);
 }
@@ -527,10 +597,11 @@ async function doSend(text,auto){
   if(!text||S.state!=="Composing"||!S.session)return;
   var sid=S.session.id;
   var m=addMsg("out",text,{auto:!!auto});
-  go("SpeakingToCall");setLine("out");plog("صوت","نطق إلى المكالمة: "+text.slice(0,28));
-  await speak(text);
+  go("SpeakingToCall");setLine("out");plog(isRtt()?"نص":"صوت",(isRtt()?"إرسال نصي فوري: ":"نطق إلى المكالمة: ")+text.slice(0,28));
+  await deliver(m,text,28);
   if(!alive(sid))return;
-  setStatus(m,"نُطق للمتلقي");setLine(null);
+  setStatus(m,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(text);setLine(null);
+  var pv=$("#rttPrev");if(pv)pv.textContent="";
   go("ListeningAndTranscribing");
 }
 
@@ -541,6 +612,19 @@ async function operatorReply(){
   S.replyIdx++;
   var sid=S.session.id,mode=MODES[S.mode];
   updateChat();
+  if(isRtt()){
+    setLine("in");plog("نص","استقبال نص المتلقي أثناء كتابته (RTT محاكى)");
+    if(isRelay()){RL.add("r911",text);await sleep(900)}
+    var rm=addMsg("in","",{status:isRelay()?"الموظف يكتب الرد...":"يكتب الآن..."});
+    await typeInto(rm,text,55);
+    if(!alive(sid))return;
+    setStatus(rm,isRelay()?"وصل عبر مركز الترحيل":"وصل كتابةً");
+    RL.add("to",text);
+    if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
+    setLine(null);
+    if(S.replyIdx>=sc.replies.length)addMsg("sys","انتهى السيناريو التجريبي. يمكنك الرد أو إنهاء البلاغ وحفظه.");
+    go("Composing");S.compSince=Date.now();S.typed=false;updateChat();return;
+  }
   setLine("in");plog("صوت","استقبال صوت المتلقي وتحويله إلى نص (STT محاكى)");
   var tr=addMsg("sys","جارٍ تحويل صوت المتلقي إلى نص...");
   var voice=mode.hears?speak(text,0.8):null;
@@ -571,6 +655,7 @@ function tickGrace(){
 
 function endCall(){
   if(!S.session)return;
+  CL.stop();
   stopSpeech();
   if(S.tick){clearInterval(S.tick);S.tick=null}
   var s=S.session;
@@ -638,6 +723,10 @@ $("#app").addEventListener("click",function(e){
       plog("موقع","تحديث الموقع التجريبي، الدقة ± "+S.geo.acc+" م");renderHome();break;
     case "copyintro":copyText(MODES[S.mode].intro+" موقعي: "+S.geo.addr+".");break;
     case "copytxt":var tx=$("#txt");copyText(tx&&tx.value?tx.value:"اكتب الرسالة أولاً");break;
+    case "togglelisten":
+      if(CL.want){CL.stop();store.set("liveListen",false);toast("تم إيقاف الاستماع")}
+      else{store.set("liveListen",true);if(S.state==="ListeningAndTranscribing"||S.state==="Composing")CL.start();else toast("سيبدأ الاستماع بعد العبارة التعريفية")}
+      CL.draw();break;
     case "listen":lsStart();break;
     case "listenstop":lsStop();break;
     case "start":startCall();break;
@@ -654,9 +743,81 @@ $("#app").addEventListener("submit",function(e){
 });
 $("#app").addEventListener("input",function(e){
   if(e.target.id!=="txt")return;
+  if(isRtt()){var pv=$("#rttPrev");if(pv)pv.textContent=e.target.value}
   S.compSince=Date.now();
   if(!S.typed){S.typed=true;plog("واجهة","رصد سلوكي: بدأت الكتابة بدل الكلام، الحالة المعتمدة "+MODES[S.mode].label)}
 });
+
+/* ---------- استماع المحادثة (صوت المتلقي إلى نص) ---------- */
+var CL={rec:null,want:false,paused:false,busy:false,t:null,
+  supported:function(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)},
+  start:function(){
+    if(!store.get("liveListen",true)||store.get("rtt",false)||store.get("relay",false))return;
+    if(!CL.supported()){addMsg("sys","هذا المتصفح لا يدعم الاستماع. استخدم Safari أو زر المحاكاة.");return}
+    CL.want=true;CL.paused=false;CL.run();CL.draw();
+  },
+  run:function(){
+    if(!CL.want||CL.paused||CL.busy)return;
+    var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+    var r=new R();CL.rec=r;
+    r.lang="ar-SA";r.continuous=true;r.interimResults=true;
+    r.onstart=function(){CL.busy=true;CL.live("يستمع إلى المتلقي...")};
+    r.onresult=function(e){
+      var interim="";
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        var tr=e.results[i][0].transcript;
+        if(e.results[i].isFinal)CL.got(tr.trim());else interim+=tr;
+      }
+      if(interim)CL.live(interim);
+    };
+    r.onerror=function(e){
+      var m={"not-allowed":"الميكروفون غير مسموح. اسمح له من إعدادات Safari.","service-not-allowed":"خدمة التعرف غير مسموحة.","audio-capture":"تعذّر التقاط الصوت.","network":"يلزم اتصال بالإنترنت للاستماع."};
+      if(m[e.error]){CL.want=false;addMsg("sys",m[e.error]+" يمكنك استخدام زر المحاكاة بدلاً من ذلك.");CL.draw()}
+    };
+    r.onend=function(){CL.busy=false;if(CL.want&&!CL.paused)setTimeout(CL.run,250)};
+    try{r.start()}catch(x){CL.busy=false}
+  },
+  pause:function(){
+    clearTimeout(CL.t);
+    if(!CL.want)return;
+    CL.paused=true;
+    if(CL.rec){try{CL.rec.abort()}catch(x){}}
+  },
+  resume:function(){
+    if(!CL.want)return;
+    clearTimeout(CL.t);
+    CL.t=setTimeout(function(){
+      if(!CL.want||!S.session||S.screen!=="chat")return;
+      CL.paused=false;CL.run();
+    },600);
+  },
+  stop:function(){
+    CL.want=false;CL.paused=false;clearTimeout(CL.t);
+    if(CL.rec){try{CL.rec.abort()}catch(x){}}
+    CL.rec=null;CL.busy=false;
+  },
+  live:function(t){
+    var l=$("#lineTxt");if(l&&S.state==="ListeningAndTranscribing")l.textContent=t;
+  },
+  got:function(text){
+    if(!text||!S.session||S.screen!=="chat")return;
+    if(S.state==="SpeakingToCall"||S.state==="IntroSpeaking")return;
+    var mode=MODES[S.mode];
+    addMsg("in",text,{status:"من الميكروفون"});
+    plog("صوت","تحويل كلام المتلقي إلى نص: "+text.slice(0,28));
+    if(S.state==="ListeningAndTranscribing"){
+      if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
+      setLine(null);go("Composing");S.compSince=Date.now();S.typed=false;
+    }
+    updateChat();
+  },
+  draw:function(){
+    var b=$("#liveBtn");if(!b)return;
+    var on=store.get("liveListen",true)&&CL.want;
+    b.textContent=on?"الاستماع إلى المتلقي: يعمل (اضغط للإيقاف)":"الاستماع إلى المتلقي: متوقف (اضغط للتشغيل)";
+    b.setAttribute("aria-pressed",on);
+  }
+};
 
 /* ---------- وضع iPhone ---------- */
 var IPH=["فعّل النطق المباشر: الإعدادات ← تسهيلات الاستخدام ← النطق المباشر","فعّل الترجمة الفورية: الإعدادات ← تسهيلات الاستخدام ← الترجمة الفورية","اضبط الاختصار: ثلاث ضغطات على زر الجانب تفتح النطق المباشر","احفظ العبارة التعريفية وعباراتك في العبارات المفضلة"];
@@ -672,6 +833,8 @@ function copyText(t){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb();
 }
 document.addEventListener("change",function(e){
+  if(e.target&&e.target.id==="relayTog"){store.set("relay",e.target.checked);toast(e.target.checked?"مركز الترحيل مفعّل":"تم إيقاف مركز الترحيل")}
+  if(e.target&&e.target.id==="rttTog"){store.set("rtt",e.target.checked);toast(e.target.checked?"وضع النص الفوري مفعّل":"عاد وضع النطق")}
   var i=e.target&&e.target.dataset&&e.target.dataset.chk;
   if(i!==undefined)store.set("chk"+i,e.target.checked);
 });
