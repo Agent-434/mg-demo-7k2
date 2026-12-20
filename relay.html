@@ -62,8 +62,9 @@ input[type=text]{flex:1;min-width:0;border:1.5px solid var(--line);border-radius
 <main>
   <section class="card" aria-label="البلاغات الواردة">
     <h2>البلاغات الواردة</h2>
+    <button class="btn alt" type="button" id="clearAll" hidden style="margin-bottom:10px">مسح الكل</button>
     <ul class="q" id="queue"></ul>
-    <p class="empty" id="qEmpty">لا توجد بلاغات. افتح تطبيق المبلّغ في نافذة أخرى من المتصفح نفسه، وفعّل «مركز ترحيل مُغِيث» ثم ابدأ بلاغاً.</p>
+    <p class="empty" id="qEmpty">لا توجد بلاغات. عند وصول بلاغ جديد سيظهر هنا ككرت مستقل.</p>
   </section>
   <section class="card" aria-label="البلاغ المفتوح" id="detail">
     <h2>البلاغ المفتوح</h2>
@@ -79,49 +80,63 @@ var mem={sessions:{},msgs:[]};
 function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sessions&&v.msgs)return v}catch(e){}return mem}
 function save(h){mem=h;try{localStorage.setItem(KEY,JSON.stringify(h))}catch(e){}}
 var cur=null,seen={};
-var Net={def:"mgq7k2x9",code:"",since:"all",t:null,
-  base:function(){return window.NTFY_BASE||"https://ntfy.sh"},
+var Net={def:"mgq7k2x9",code:"",sinceMap:{},okMap:{},t:null,
+  bases:function(){return window.NTFY_BASE?[window.NTFY_BASE]:["https://ntfy.sh","https://ntfy.envs.net"]},
   gen:function(){var al="abcdefghjkmnpqrstuvwxyz23456789",c="";for(var i=0;i<6;i++)c+=al[Math.floor(Math.random()*al.length)];return c},
-  post:function(o){if(!Net.code)return;try{fetch(Net.base()+"/mughith-demo-"+Net.code,{method:"POST",body:JSON.stringify(o)}).catch(function(){})}catch(e){}},
+  post:function(o){if(!Net.code)return;Net.bases().forEach(function(b){try{fetch(b+"/mughith-demo-"+Net.code,{method:"POST",body:JSON.stringify(o)}).catch(function(){})}catch(e){}})},
   start:function(code){
-    Net.code=code;Net.since="all";
+    Net.code=code;var t0=String(Math.floor(Date.now()/1000));Net.sinceMap={};Net.okMap={};Net.bases().forEach(function(b){Net.sinceMap[b]=t0});
     try{localStorage.setItem("mughith.relayRoom",code)}catch(e){}
     $("#roomCode").textContent=code;
     clearInterval(Net.t);Net.poll();Net.t=setInterval(Net.poll,1500);
   },
   poll:function(){
-    fetch(Net.base()+"/mughith-demo-"+Net.code+"/json?poll=1&since="+encodeURIComponent(Net.since)).then(function(r){
-      if(!r.ok)throw new Error("bad");return r.text();
-    }).then(function(t){
-      $("#netSt").textContent="متصل وبانتظار البلاغات";$("#netSt").style.color="var(--g-d)";
-      var h=load(),ch=false;
-      t.split("\n").forEach(function(line){
-        if(!line.trim())return;
-        try{
-          var d=JSON.parse(line);if(d.id)Net.since=d.id;if(d.event!=="message")return;
-          var x=JSON.parse(d.message);if(!x||x.from!=="rep")return;
-          if(x.kind==="session"){h.sessions[x.sid]=x.meta;if(!cur)cur=String(x.sid);ch=true}
-          else if(x.kind==="msg"){if(!h.msgs.some(function(m){return m.id===x.id})){h.msgs.push(x);ch=true}}
-          else if(x.kind==="end"){if(h.sessions[x.sid]){h.sessions[x.sid].ended=true;ch=true}}
-        }catch(err){}
-      });
-      if(ch){save(h);render()}
-    }).catch(function(){$("#netSt").textContent="تعذّر الاتصال بالخادم، يعيد المحاولة...";$("#netSt").style.color="var(--red)"});
+    Net.bases().forEach(function(b){
+      fetch(b+"/mughith-demo-"+Net.code+"/json?poll=1&since="+encodeURIComponent(Net.sinceMap[b]||"all")).then(function(r){
+        if(!r.ok)throw new Error("bad");return r.text();
+      }).then(function(t){
+        Net.okMap[b]=1;Net.stat();
+        var h=load(),ch=false;
+        t.split("\n").forEach(function(line){
+          if(!line.trim())return;
+          try{
+            var d=JSON.parse(line);if(d.id)Net.sinceMap[b]=d.id;if(d.event!=="message")return;
+            var x=JSON.parse(d.message);if(!x||x.from!=="rep")return;
+            if(x.kind==="session"){if(!h.sessions[x.sid]){x.meta.started=x.ts||Date.now();h.sessions[x.sid]=x.meta;if(!cur)cur=String(x.sid);ch=true}}
+            else if(x.kind==="msg"){if(h.sessions[x.sid]&&!h.msgs.some(function(m){return m.id===x.id})){h.msgs.push(x);ch=true}}
+            else if(x.kind==="end"){if(h.sessions[x.sid]&&!h.sessions[x.sid].ended){h.sessions[x.sid].ended=true;ch=true}}
+          }catch(err){}
+        });
+        if(ch){save(h);render()}
+      }).catch(function(){Net.okMap[b]=0;Net.stat()});
+    });
+  },
+  stat:function(){
+    var any=Net.bases().some(function(b){return Net.okMap[b]});
+    $("#netSt").textContent=any?"متصل وبانتظار البلاغات":"تعذّر الاتصال بالخادم، يعيد المحاولة...";
+    $("#netSt").style.color=any?"var(--g-d)":"var(--red)";
   }
 };
+function tm(t){if(!t)return"";var d=new Date(t);return d.toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"})}
+function nav(d){
+  var h=load(),ids=Object.keys(h.sessions).sort(function(a,b){return b-a}),i=ids.indexOf(String(cur));
+  var nx=ids[i+1],pv=ids[i-1];
+  return '<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap"><button class="btn alt" type="button" data-go="'+(pv||"")+'"'+(pv?'':' disabled')+'>البلاغ الأحدث</button><button class="btn alt" type="button" data-go="'+(nx||"")+'"'+(nx?'':' disabled')+'>البلاغ الأقدم</button><span class="empty">بلاغ '+(ids.length-i)+' من '+ids.length+'</span></div>';
+}
 function render(){
   var h=load(),ids=Object.keys(h.sessions).sort(function(a,b){return b-a});
   var q=$("#queue");
+  var cl=$("#clearAll");if(cl)cl.hidden=ids.length===0;
   q.innerHTML=ids.map(function(id){
     var s=h.sessions[id],n=h.msgs.filter(function(m){return m.sid==id&&m.from==="rep"&&!m.ack}).length;
-    return '<li><button data-sid="'+id+'" aria-current="'+(String(cur)===id)+'"><span class="r">'+esc(s.ref)+(n?'<span class="new">'+n+' جديد</span>':'')+'</span><span class="m">'+esc(s.modeLabel)+' · '+esc(s.scLabel)+(s.ended?' · منتهٍ':'')+'</span></button></li>';
+    return '<li><button data-sid="'+id+'" aria-current="'+(String(cur)===id)+'"><span class="r">'+esc(s.ref)+(n?'<span class="new">'+n+' جديد</span>':'')+'</span><span class="m">'+esc(s.modeLabel)+' · '+esc(s.scLabel)+(s.ended?' · منتهٍ':'')+'</span><span class="m">'+esc(s.addr)+' · '+tm(s.started)+'</span></button></li>';
   }).join("");
   $("#qEmpty").hidden=ids.length>0;
   var d=$("#detail");
-  if(!cur||!h.sessions[cur]){d.innerHTML='<h2>البلاغ المفتوح</h2><p class="empty">اختر بلاغاً من القائمة.</p>';return}
+  if(!cur||!h.sessions[cur]){d.innerHTML='<h2>البلاغ المفتوح</h2><p class="empty">'+(ids.length?'اختر بلاغاً من القائمة.':'لا توجد بلاغات بعد. ستظهر هنا فور وصولها.')+'</p>';return}
   var s=h.sessions[cur],ms=h.msgs.filter(function(m){return String(m.sid)===String(cur)&&m.kind!=="ack"});
   var keepVal=($("#reply")||{}).value||"";
-  d.innerHTML='<h2>البلاغ '+esc(s.ref)+'</h2>'+
+  d.innerHTML='<h2>البلاغ '+esc(s.ref)+'</h2>'+nav()+
    (s.ended?'<div class="warn">أنهى المبلّغ البلاغ.</div>':'')+
    '<div class="info"><div><b>حالة المبلّغ</b>'+esc(s.modeLabel)+'</div><div><b>السيناريو</b>'+esc(s.scLabel)+'</div><div><b>الموقع الواصل</b>'+esc(s.addr)+'</div><div><b>الإحداثيات</b><span dir="ltr">'+esc(s.coords)+'</span></div></div>'+
    '<div class="thread" id="thread">'+ms.map(function(m){
@@ -150,6 +165,9 @@ function send(text){
   save(h);Net.post(h.msgs[h.msgs.length-1]);render();
 }
 document.addEventListener("click",function(e){
+  var g=e.target.closest("[data-go]");
+  if(g&&g.dataset.go){cur=g.dataset.go;render();return}
+  if(e.target.id==="clearAll"){save({sessions:{},msgs:[]});cur=null;render();return}
   var q=e.target.closest("[data-sid]");
   if(q){cur=q.dataset.sid;render();return}
   var a=e.target.closest("[data-ack]");
@@ -173,6 +191,7 @@ setInterval(function(){
 },1000);
 document.addEventListener("click",function(e){if(e.target.id==="newCode"){var h={sessions:{},msgs:[]};save(h);cur=null;Net.start(Net.gen());render()}});
 var saved="";try{saved=localStorage.getItem("mughith.relayRoom")||""}catch(e){}
+save({sessions:{},msgs:[]});
 Net.start(saved||Net.def);
 render();
 })();
