@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive">
+<title>نموذج مُغِيث التجريبي</title>
+<meta name="claude:search" content="نموذج تفاعلي لتطبيق طوارئ عربي يتيح لذوي الإعاقة السمعية والنطقية إرسال بلاغ إلى غرفة عمليات الطوارئ بالكتابة أو بعبارات سريعة تُنطق آلياً، مع عرض رد المتلقي نصاً. يحتوي ثلاث شاشات: البدء السريع، المحادثة، والملخص المحفوظ محلياً، ولوحة عرض تشرح آلية الحالات والطبقات. تصميم أخضر زمردي بطاقات عالية التباين من اليمين إلى اليسار.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a phone frame holding the real app flow, beside a presenter panel that explains state, layers and limits. */
+:root{
+  --g:#0B6E4F; --g-d:#084F39; --g-l:#E3F2EC;
+  --bg:#F4F6F9; --card:#FFFFFF; --ink:#13201B; --muted:#55626B; --line:#D5DCE3;
+  --red:#B42318; --red-l:#FDECEA; --amber:#9A5B00; --amber-l:#FFF3DC; --blue:#1B5FA8; --blue-l:#E6EFFA;
+  --f:'thmanyah sans','Readex Pro',Tahoma,'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f);font-size:16px;line-height:1.6;color-scheme:light}
+button,input{font-family:inherit;font-size:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #0B6E4F;outline-offset:2px}
+h1,h2,h3,p{margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--g);color:#fff}
+.top .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.top .brand small{font-weight:500;font-size:13px;opacity:.9;letter-spacing:.5px}
+.top .tag{font-size:13px;background:rgba(255,255,255,.16);padding:4px 12px;border-radius:99px}
+.stage{display:flex;gap:28px;align-items:flex-start;justify-content:center;padding:24px 16px 40px;max-width:1180px;margin:0 auto}
+.phone{flex:0 0 392px;width:392px;height:800px;background:var(--bg);border:9px solid #17261F;border-radius:38px;overflow:hidden;position:relative;box-shadow:0 18px 40px rgba(10,40,30,.22)}
+#app{height:100%}
+.panel{flex:1 1 420px;max-width:560px;min-width:0}
+@media (max-width:820px){
+  .stage{flex-direction:column;align-items:stretch;padding:0 0 32px}
+  .phone{flex:none;width:100%;height:calc(100dvh - 52px);min-height:620px;border:0;border-radius:0;box-shadow:none}
+  .panel{max-width:none;padding:0 16px}
+  .top{padding:10px 16px}
+}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3l10 4v8c0 6.5-4.2 11.4-10 14C10.2 26.4 6 21.5 6 15V7l10-4z" fill="#fff"/><path d="M12 15.5l3 3 5.5-6" stroke="#0B6E4F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>مُغِيث <small>MUGHITH</small></span>
+  </div>
+  <span class="tag">نسخة تجريبية</span>
+</header>
+
+<main class="stage">
+  <section class="phone" aria-label="واجهة تطبيق مغيث">
+    <div id="app"></div>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="panel" aria-label="لوحة العرض">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="live" id="tb-live">الحالة المباشرة</button>
+      <button role="tab" aria-selected="false" data-tab="layers" id="tb-layers">الطبقات</button>
+      <button role="tab" aria-selected="false" data-tab="about" id="tb-about">عن المنظومة</button>
+    </div>
+
+    <div class="tabbody" id="tab-live" role="tabpanel">
+      <h2>آلية حالات الجلسة</h2>
+      <p class="hint">تتحرك الحالات تلقائياً أثناء البلاغ. المميّز هو الحالة الحالية.</p>
+      <ol class="states" id="states"></ol>
+      <label class="snd"><input type="checkbox" id="sound" checked> تشغيل الصوت (النطق)</label>
+      <p class="hint" id="voiceStat"></p>
+      <h2>سجل الأحداث</h2>
+      <ol class="evlog" id="evlog"></ol>
+    </div>
+
+    <div class="tabbody" id="tab-layers" role="tabpanel" hidden>
+      <h2>ما الحقيقي وما المحاكى في هذا النموذج</h2>
+      <p class="hint">كل طبقة معزولة خلف واجهة مجرّدة، فيُستبدل المحاكى بالتكامل الرسمي دون تغيير الشاشات.</p>
+      <ul class="layers">
+        <li><div><b>آلية الحالات والأدوار</b><span class="pill ok">حقيقي</span></div><p>الانتقال بين الحالات والأدوار والمهلة التلقائية يعمل بالمنطق نفسه الذي ستحمله النسخة الرسمية.</p></li>
+        <li><div><b>محوّلا الصوت (TTS / STT)</b><span class="pill mid">جزئي</span></div><p>النطق عبر محرك المتصفح إن توفّر صوت عربي. رد المتلقي المكتوب نص جاهز لكل سيناريو بدل تحويل صوت حقيقي.</p></li>
+        <li><div><b>إدارة المكالمة وتوجيه الصوت</b><span class="pill sim">محاكى</span></div><p>الصوت يخرج من مكبر هذا الجهاز لا إلى خط المكالمة. النسخة الرسمية تحتاج ربطاً على مستوى النظام أو بوابة الطوارئ أو المشغل.</p></li>
+        <li><div><b>الموقع والتخزين المحلي</b><span class="pill mid">جزئي</span></div><p>حفظ البلاغات والرقم المرجعي على الجهاز يعمل فعلاً. الإحداثيات والعنوان تجريبيان لأن المتصفح لا يمنح GPS هنا.</p></li>
+      </ul>
+    </div>
+
+    <div class="tabbody" id="tab-about" role="tabpanel" hidden>
+      <h2>التعريف بالمنظومة</h2>
+      <p>مُغِيث منظومة طوارئ تعمل عبر اتصال خلوي عادي دون إنترنت. تمكّن الأصم والأبكم والأصم الأبكم من التواصل مع غرفة عمليات 911 بالكتابة أو بعبارات جاهزة تُنطق آلياً، ويصلهم رد المتلقي نصاً أو صوتاً حسب حالتهم.</p>
+      <h3>الحالات الثلاث</h3>
+      <ul class="plain">
+        <li><b>أصم:</b> يكتب أو يختار عبارة، ويقرأ الرد نصاً مع تنبيه بصري واهتزاز.</li>
+        <li><b>أبكم:</b> يكتب أو يختار عبارة، ويسمع المتلقي مباشرة والنص يدعمه.</li>
+        <li><b>أصم وأبكم:</b> كتابة وقراءة فقط، مع مهلة أطول وخط أكبر.</li>
+      </ul>
+      <h3>شروط البدء مع الجهة</h3>
+      <ol class="plain">
+        <li>اعتماد صيغة العبارة التعريفية من المبلّغ لدى مركز 911، حتى لا يُغلق الخط على صوت آلي.</li>
+        <li>مسار تقني لإدخال الصوت في المكالمة: النظام أو بوابة الطوارئ أو مشغل الاتصالات.</li>
+        <li>صيغة موقع يقبلها المركز: وصف نصي للعنوان إلى جانب الإحداثيات.</li>
+        <li>تجربة ميدانية مع مستخدمين من الفئات الثلاث قبل الإطلاق.</li>
+      </ol>
+    </div>
+  </aside>
+</main>
+
+<style>
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:16px}
+.tabs button{background:none;border:0;padding:10px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected="true"]{color:var(--g);border-bottom-color:var(--g)}
+.tabbody{display:flex;flex-direction:column;gap:12px}
+.tabbody[hidden]{display:none}
+.tabbody h2{font-size:18px;margin-top:6px}
+.tabbody h3{font-size:16px;margin-top:6px;color:var(--g-d)}
+.hint{color:var(--muted);font-size:14px}
+.states{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.states li{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
+.states li small{display:block;direction:ltr;text-align:right;color:var(--muted);font-size:12px}
+.states li.on{border-color:var(--g);background:var(--g-l);font-weight:600}
+.snd{display:flex;align-items:center;gap:8px;font-size:15px}
+.snd input{width:20px;height:20px;accent-color:var(--g)}
+.evlog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.evlog li{display:flex;gap:10px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px}
+.evlog time{direction:ltr;color:var(--muted);font-size:12px;flex:none}
+.evlog .ly{flex:none;font-size:12px;font-weight:600;color:var(--g-d);background:var(--g-l);padding:1px 8px;border-radius:99px}
+.layers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.layers li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.layers li>div{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px}
+.layers p{font-size:14px;color:var(--muted)}
+.pill{font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px}
+.pill.ok{background:var(--g-l);color:var(--g-d)}
+.pill.mid{background:var(--blue-l);color:var(--blue)}
+.pill.sim{background:var(--amber-l);color:var(--amber)}
+.plain{margin:0;padding:0 20px 0 0;display:flex;flex-direction:column;gap:6px}
+#tab-about p{max-width:64ch}
+</style>
+
+<style>
+.scr{height:100%;overflow:auto;padding:16px 14px 20px;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;gap:10px}
+.hd .logo{width:44px;height:44px;border-radius:12px;background:var(--g);display:grid;place-items:center;flex:none}
+.hd h1{font-size:22px;line-height:1.2}
+.hd p{font-size:13px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:15px;color:var(--g-d)}
+.seg{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:right;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;min-height:56px;color:var(--ink)}
+.opt b{font-size:17px}
+.opt span{font-size:13px;color:var(--muted)}
+.opt[aria-checked="true"]{border-color:var(--g);background:var(--g-l)}
+.opt[aria-checked="true"] b::before{content:"\2713\00a0";color:var(--g)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips .opt{min-height:48px;justify-content:center}
+.gps{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gps .st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--g-d);background:var(--g-l);padding:3px 10px;border-radius:99px}
+.gps .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--g)}
+.coord{direction:ltr;text-align:right;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ghost{background:none;border:1.5px solid var(--g);color:var(--g);border-radius:10px;padding:6px 12px;font-weight:600}
+.cta{background:var(--red);color:#fff;border:0;border-radius:16px;min-height:64px;font-size:21px;font-weight:700;box-shadow:0 4px 0 #7F1710}
+.cta:active{transform:translateY(2px);box-shadow:0 2px 0 #7F1710}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hist button{width:100%;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.hist .r{direction:ltr;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.empty{font-size:14px;color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted)}
+</style>
+
+<style>
+.chat{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.chead .chip{font-size:13px;font-weight:700;background:var(--g);color:#fff;padding:3px 12px;border-radius:99px}
+.chead .chip.alt{background:var(--g-l);color:var(--g-d)}
+.chead .who{display:flex;gap:6px;flex-wrap:wrap}
+.endbtn{background:var(--red-l);color:var(--red);border:1.5px solid var(--red);border-radius:10px;padding:6px 12px;font-weight:700;min-height:40px}
+.turn{margin:10px 12px 0;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:2px}
+.turn .tl{font-size:18px;font-weight:700}
+.turn .ts{font-size:13.5px;color:var(--muted)}
+.turn[data-c="mine"]{border-color:var(--g);background:var(--g-l)}
+.turn[data-c="wait"]{border-color:var(--amber);background:var(--amber-l)}
+.turn[data-c="op"]{border-color:var(--blue);background:var(--blue-l)}
+.bar{height:6px;border-radius:9px;background:rgba(0,0,0,.08);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--g)}
+.bar[hidden]{display:none}
+.line{display:flex;align-items:center;gap:10px;margin:8px 12px 0;font-size:12.5px;color:var(--muted)}
+.wave{display:flex;gap:3px;align-items:center;height:18px}
+.wave i{width:4px;height:5px;border-radius:2px;background:var(--line)}
+.line[data-dir="out"] .wave i{background:var(--g);animation:wv .7s ease-in-out infinite}
+.line[data-dir="in"] .wave i{background:var(--blue);animation:wv .7s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.2s}.wave i:nth-child(4){animation-delay:.3s}.wave i:nth-child(5){animation-delay:.4s}
+@keyframes wv{0%,100%{height:5px}50%{height:18px}}
+.log{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:16px;display:flex;flex-direction:column;gap:2px}
+.msg small{font-size:12px;opacity:.85}
+.msg.out{align-self:flex-start;background:var(--g);color:#fff;border-bottom-right-radius:4px}
+.msg.in{align-self:flex-end;background:var(--card);border:1.5px solid var(--blue);border-bottom-left-radius:4px}
+.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:13px;text-align:center;padding:2px 8px}
+.log.big .msg{font-size:20px}
+.log.big .msg.sys{font-size:14px}
+.chk{list-style:none;margin:6px 0 10px;padding:0}.chk li{margin:4px 0}.chk label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}.chk input{margin-top:4px;width:20px;height:20px;flex:none}
+.quick.cp button{border-style:dashed}
+.chkrow{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;margin:6px 0 10px}.chkrow input{margin-top:4px;width:20px;height:20px;flex:none}
+.rttPrev{margin:0 12px 6px;padding:8px 10px;border:1.5px dashed var(--g);border-radius:10px;background:#fff;font-size:14px;min-height:24px}
+.rlHead{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.7}
+.rlLog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rlLog li{border-radius:12px;padding:9px 12px;font-size:15px;line-height:1.6;border:1.5px solid}
+.rlLog li small{display:block;font-size:12px;font-weight:700;margin-bottom:2px;opacity:.85}
+.rlLog .from{background:#e8f5ef;border-color:#9fd3bd}
+.rlLog .say{background:#e8f0fb;border-color:#a9c3ec}
+.rlLog .r911{background:#fff3e0;border-color:#f0c98a}
+.rlLog .to{background:#f1f1f6;border-color:#c9c9d8}
+.tools summary{cursor:pointer;padding:4px 0}.tools[open] summary{margin-bottom:8px}
+.quick{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scroll-snap-type:x proximity;flex:none}
+.quick button{flex:none;scroll-snap-align:start;background:var(--card);border:1.5px solid var(--g);color:var(--g-d);border-radius:99px;padding:7px 14px;font-weight:600;min-height:44px;white-space:nowrap}
+.quick button:disabled{opacity:.45}
+.comp{display:flex;gap:8px;padding:6px 12px 6px}
+.comp input{flex:1;min-width:0;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink);min-height:48px}
+.comp button{background:var(--g);color:#fff;border:0;border-radius:12px;padding:0 16px;font-weight:700;min-height:48px}
+.comp button:disabled{background:#8FB5A7}
+.tools{display:flex;flex-direction:column;gap:6px;padding:4px 12px 12px;border-top:1px dashed var(--line);margin-top:2px}
+.sim{background:var(--amber-l);border:1.5px dashed var(--amber);color:var(--amber);border-radius:10px;padding:8px 12px;font-weight:700;min-height:44px}
+.sim:disabled{opacity:.5}
+.mini{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.mini button{background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:2px 10px;min-height:32px;color:var(--ink)}
+.mini button[aria-pressed="true"]{border-color:var(--g);background:var(--g-l);font-weight:700}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:fl .9s ease-out}
+@keyframes fl{0%{opacity:0}10%{opacity:.95}30%{opacity:.1}50%{opacity:.9}100%{opacity:0}}
+#toast{position:absolute;left:12px;right:12px;bottom:84px;background:#17261F;color:#fff;border-radius:12px;padding:8px 12px;font-size:14px;text-align:center;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+.sum .ok{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:6px 0}
+.sum .ok svg{background:var(--g-l);border-radius:50%;padding:8px}
+.sum .ref{direction:ltr;font-size:20px;font-weight:700;color:var(--g-d);font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.meta dt{color:var(--muted)}.meta dd{margin:0;font-weight:600}
+.tl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tl-list li{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.tl-list time{direction:ltr;text-align:right;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.tl-list b{font-size:12.5px;color:var(--g-d)}
+.tl-list em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.solid{background:var(--g);color:#fff;border:0;border-radius:12px;min-height:50px;font-weight:700}
+.outline{background:var(--card);color:var(--g-d);border:2px solid var(--g);border-radius:12px;min-height:50px;font-weight:700}
+
+.picBtn{background:#fff;border:3px solid var(--g);color:var(--g-d);border-radius:16px;min-height:78px;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}
+.picBtn .ic{font-size:36px;line-height:1}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pgrid button{background:#fff;border:3px solid var(--line);border-radius:18px;min-height:128px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
+.pgrid button:active,.pgrid button:focus-visible{border-color:var(--g);background:var(--g-l)}
+.pgrid .ic{font-size:54px;line-height:1}
+.pgrid b{font-size:21px}
+.pgrid.g3{grid-template-columns:1fr 1fr 1fr}.pgrid.g3 button{min-height:84px;padding:6px 4px;gap:2px}.pgrid.g3 .ic{font-size:34px}.pgrid.g3 b{font-size:15px}
+.pq{font-size:24px;font-weight:700;text-align:center;margin:4px 0 2px}
+.pstep{font-size:14px;color:var(--muted);text-align:center}
+.psum{background:var(--g-l);border:2px solid var(--g);border-radius:16px;padding:14px;text-align:center}
+.psum .ic{font-size:64px;line-height:1.1}.psum p{font-size:22px;font-weight:700;margin:6px 0 0}
+.picSend{background:var(--g);color:#fff;border:0;border-radius:18px;min-height:84px;font-size:26px;font-weight:700;box-shadow:0 4px 0 #084F39}
+.picBack{background:#fff;border:2px solid var(--line);border-radius:14px;min-height:52px;font-size:18px;font-weight:700;color:var(--ink)}
+#picGrid{padding:6px 12px;flex:none;gap:8px}
+#picGrid button:disabled{opacity:.4}
+.msg .bic{display:block;font-style:normal;font-size:44px;line-height:1.1;margin-bottom:2px}
+
+.ico{display:block;flex:none}
+.bigs{display:flex;flex-direction:column;gap:10px}
+.bigb{display:flex;align-items:center;gap:14px;border-radius:18px;padding:14px 16px;border:2.5px solid var(--g);background:#fff;color:var(--g-d);font-size:20px;font-weight:700;text-align:right;min-height:78px}
+.bigb small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+.bigb.pri{background:var(--g);color:#fff}.bigb.pri small{color:#d7efe5}
+.pgrid .ic{display:flex;color:var(--g)}
+.num{font-size:44px;font-weight:700;color:var(--g);line-height:1}
+.pgrid .num{font-size:46px}
+.picSend{display:flex;align-items:center;justify-content:center;gap:12px}
+.bic{display:block;color:var(--g)}
+.pimg,.mimg{max-width:100%;max-height:140px;object-fit:cover;border-radius:12px;margin:6px auto 0;display:block}
+.px{background:var(--amber-l,#FFF3DC);color:#9A5B00;border-radius:12px;padding:8px 12px;font-weight:700;text-align:center}
+
+.appbar{display:flex;align-items:center;gap:12px}
+.menuBtn{flex:none;width:54px;height:54px;border-radius:16px;background:#fff;border:2px solid var(--line);color:var(--g-d);display:flex;align-items:center;justify-content:center}
+.ttl h1{font-size:25px;margin:0;color:var(--g-d);line-height:1.2}.ttl p{margin:0;font-size:13px;color:var(--muted)}
+.loc .lrow{display:flex;align-items:center;gap:10px}.loc .lic{color:var(--g);flex:none}
+.loc .ltx{flex:1;min-width:0;display:flex;flex-direction:column}.loc .ltx b{font-size:16px;line-height:1.3}.loc .lst{font-size:13px;color:var(--muted)}
+.foot{text-align:center;font-size:13px;color:var(--muted);margin:2px 0 0}
+#menuWrap{position:absolute;inset:0;z-index:30}#menuWrap[hidden]{display:none}
+#menuWrap .scrim{position:absolute;inset:0;background:rgba(10,30,22,.5)}
+#menuWrap .drawer{position:absolute;top:0;bottom:0;right:0;width:82%;background:#fff;padding:16px;display:flex;flex-direction:column;gap:10px}
+.drawer .dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.drawer .dh b{font-size:24px;color:var(--g-d)}
+.mi{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:19px;font-weight:700;min-height:66px}
+.mi svg{color:var(--g)}
+.rlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rlist button{width:100%;display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px;text-align:right;color:var(--ink)}
+.rlist .ric{flex:none;width:54px;height:54px;border-radius:14px;background:var(--g-l);color:var(--g);display:flex;align-items:center;justify-content:center}
+.rlist .rtx{flex:1;display:flex;flex-direction:column;gap:2px}.rlist .rtx b{font-size:18px}.rlist small{font-size:13px;color:var(--muted)}.rlist .rr{direction:ltr;text-align:right}
+.empty2{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px 0;color:var(--muted)}.empty2 svg{color:var(--line)}
+.trow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.trow:first-of-type{border-top:0}.trow .tx{flex:1;display:flex;flex-direction:column}.trow .tx b{font-size:17px}.trow .tx small{font-size:13px;color:var(--muted)}
+.trow input{position:absolute;opacity:0;pointer-events:none}
+.trow .sw{flex:none;width:54px;height:32px;border-radius:99px;background:#c5ced6;position:relative;transition:background .15s}
+.trow .sw::after{content:"";position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.trow input:checked+.tx+.sw{background:var(--g)}.trow input:checked+.tx+.sw::after{transform:translateX(-22px)}
+.trow input:focus-visible+.tx+.sw{outline:3px solid var(--g-d);outline-offset:2px}
+.abt{margin:0;font-size:16px;line-height:1.8}
+.panel{display:none}body.showPanel .panel{display:block}
+@media (max-width:820px){.top{display:none}.phone{height:100dvh}}
+</style>
+
+<script>
+(function(){
+"use strict";
+/* ---------- بيانات ---------- */
+var MODES={
+  deaf:{label:"أصم",desc:"تكتب أو تختار عبارة، وتقرأ ردّ المتلقي نصاً",hears:false,alerts:true,grace:30,big:false,
+    intro:"هذه مكالمة طوارئ من شخص أصم. لا يستطيع سماعك. سيصلك كلامه بصوت آلي، ورده يصل إليه نصاً. تحدّث ببطء ووضوح."},
+  mute:{label:"أبكم",desc:"تكتب أو تختار عبارة، وتسمع المتلقي مباشرة",hears:true,alerts:false,grace:30,big:false,
+    intro:"هذه مكالمة طوارئ من شخص أبكم. يسمعك لكنه لا يستطيع الكلام. سيصلك كلامه بصوت آلي. تحدّث بوضوح وانتظر انتهاء رسالته."},
+  deafmute:{label:"أصم وأبكم",desc:"كتابة وقراءة فقط، بمهلة أطول وخط أكبر",hears:false,alerts:true,grace:50,big:true,
+    intro:"هذه مكالمة طوارئ من شخص أصم وأبكم. لا يسمعك ولا يتكلم. سيصلك كلامه بصوت آلي، ورده يصل إليه نصاً. يرجى منحه وقتاً كافياً للكتابة والقراءة."}
+};
+var SC={
+  fire:{label:"حريق",phrases:["يوجد حريق في المبنى","هناك أشخاص عالقون","الدخان كثيف","أحتاج الدفاع المدني"],
+    replies:["مركز عمليات 911. وصلتني حالتك. هل الحريق في منزل أم في مبنى؟","هل يوجد أشخاص بداخل المبنى الآن؟","فرق الدفاع المدني في الطريق إليك. اخرج من المبنى وابتعد عن الدخان، وابقَ على الخط."]},
+  accident:{label:"حادث مروري",phrases:["وقع حادث مروري","يوجد مصابون","السيارة تعيق الطريق","أحتاج إسعافاً"],
+    replies:["مركز عمليات 911. وصلتني حالتك. هل يوجد مصابون؟ وكم عددهم تقريباً؟","هل المصابون واعون ويتنفسون؟ لا تحرّكهم من أماكنهم.","الإسعاف والمرور في الطريق إليك. أبقِ الشاشة مضاءة ولا تغلق الخط."]},
+  medical:{label:"حالة طبية",phrases:["أشعر بألم شديد في الصدر","شخص فاقد الوعي بجانبي","أجد صعوبة في التنفس","أحتاج إسعافاً"],
+    replies:["مركز عمليات 911. وصلتني حالتك. هل المريض واعٍ؟ ومن هو المريض؟","هل لديه أمراض مزمنة أو يتناول أدوية؟","وُجّه الإسعاف إلى موقعك. ابقَ بجانب المريض وأبقِ الباب مفتوحاً."]},
+  security:{label:"خطر أمني",phrases:["هناك شخص يهددني","أنا مختبئ الآن","أحتاج الشرطة فوراً","لا أستطيع الكلام بصوت مرتفع"],
+    replies:["مركز عمليات 911. وصلتني حالتك. هل أنت في مكان آمن الآن؟","هل المعتدي قريب منك؟ وهل معه سلاح؟","دورية الأمن في الطريق إليك. ابقَ في مكانك الآمن ولا تغلق الخط."]}
+};
+var COMMON=["نعم","لا","كرر من فضلك"];
+var STATES=[
+  ["Idle","خامل"],["Composing","كتابة، دور المبلّغ"],["IntroSpeaking","العبارة التعريفية من المبلّغ"],
+  ["SpeakingToCall","نطق إلى المكالمة"],["ListeningAndTranscribing","استماع وتحويل إلى نص"],["EndedSaved","انتهى وحُفظ"]
+];
+var TURN={
+  IntroSpeaking:{c:"wait",t:"جارٍ التعريف بحالتك",s:"تُنطق العبارة التعريفية ثم موقعك للمتلقي. انتظر لحظات."},
+  Composing:{c:"mine",t:"دورك الآن",s:"اكتب أو اضغط عبارة سريعة لإرسالها للمتلقي."},
+  SpeakingToCall:{c:"wait",t:"يُنطق للمتلقي...",s:"انتظر حتى ينتهي النطق قبل إرسال شيء آخر."},
+  ListeningAndTranscribing:{c:"op",t:"دور المتلقي",s:""}
+};
+
+/* ---------- أدوات ---------- */
+var $=function(s,r){return (r||document).querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var pad=function(n){return String(n).padStart(2,"0")};
+var clock=function(t){var d=new Date(t);return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())};
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+var mem={};
+var store={
+  get:function(k,d){try{var v=localStorage.getItem("mughith."+k);if(v!==null)return JSON.parse(v)}catch(e){}return k in mem?mem[k]:d},
+  set:function(k,v){mem[k]=v;try{localStorage.setItem("mughith."+k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ---------- الحالة العامة ---------- */
+var S={
+  screen:"home",state:"Idle",
+  mode:store.get("mode","deaf"),scenario:store.get("scenario","fire"),
+  geo:{lat:24.7136,lng:46.6753,acc:12,addr:"حي النخيل، الرياض"},
+  session:null,replyIdx:0,compSince:0,tick:null,typed:false
+};
+if(!MODES[S.mode])S.mode="deaf";
+if(!SC[S.scenario])S.scenario="fire";
+var msgEls={};
+var soundOn=true;
+
+/* ---------- لوحة العرض ---------- */
+function plog(layer,text){
+  var li=document.createElement("li");
+  li.innerHTML='<time>'+clock(Date.now())+'</time><span class="ly">'+esc(layer)+'</span><span>'+esc(text)+'</span>';
+  var ol=$("#evlog");ol.insertBefore(li,ol.firstChild);
+  while(ol.children.length>40)ol.removeChild(ol.lastChild);
+}
+function drawStates(){
+  $("#states").innerHTML=STATES.map(function(x){
+    return '<li class="'+(x[0]===S.state?"on":"")+'">'+esc(x[1])+'<small>'+x[0]+'</small></li>';
+  }).join("");
+}
+function go(st){
+  if(S.state===st)return;
+  S.state=st;drawStates();plog("حالة","الانتقال إلى "+st);
+  if(S.screen==="chat")updateChat();
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-tab]");if(!b)return;
+  document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b?"true":"false")});
+  ["live","layers","about"].forEach(function(n){$("#tab-"+n).hidden=(n!==b.dataset.tab)});
+});
+$("#sound").addEventListener("change",function(e){
+  soundOn=e.target.checked;if(!soundOn&&window.speechSynthesis){try{speechSynthesis.cancel()}catch(x){}}
+});
+function arVoice(){
+  try{
+    var v=speechSynthesis.getVoices(),any=null;
+    for(var i=0;i<v.length;i++){
+      var l=(v[i].lang||"").replace("_","-");
+      if(/^ar-SA/i.test(l))return v[i];
+      if(/^ar/i.test(l)&&!any)any=v[i];
+    }
+    return any;
+  }catch(e){}
+  return null;
+}
+var lastU=null,warned=false;
+function unlockSpeech(){
+  try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="ar-SA";speechSynthesis.speak(u)}catch(e){}
+}
+function voiceStatus(){
+  var ok=!!arVoice();
+  var msg=ok?"صوت النطق العربي متوفر في هذا المتصفح.":"لا يوجد صوت نطق عربي ظاهر في هذا المتصفح. ثبّت صوتاً عربياً من إعدادات الجهاز ثم أعد فتح الصفحة.";
+  var a=$("#voiceStat"),b=$("#homeVoice");
+  if(a)a.textContent=msg;
+  if(b)b.textContent=ok?"":"تنبيه: لا يوجد صوت عربي على هذا الجهاز، فسيظهر النص دون نطق.";
+}
+try{speechSynthesis.addEventListener("voiceschanged",voiceStatus)}catch(e){}
+
+/* ---------- الصوت ---------- */
+var actx=null;
+function ctx(){
+  try{
+    if(!actx){var C=window.AudioContext||window.webkitAudioContext;if(C)actx=new C()}
+    if(actx&&actx.state==="suspended")actx.resume();
+  }catch(e){actx=null}
+  return actx;
+}
+function speak(text,pitch){
+  return new Promise(function(res){
+    var est=Math.min(3600,Math.max(1200,text.length*40)),done=false;
+    CL.pause();
+    function fin(){if(!done){done=true;CL.resume();res()}}
+    if(!soundOn||!window.speechSynthesis){setTimeout(fin,est);return}
+    var v=arVoice();
+    if(!v&&!warned){warned=true;toast("لا يوجد صوت عربي على هذا الجهاز، فسيظهر النص دون نطق")}
+    try{
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang="ar-SA";if(v)u.voice=v;u.rate=0.95;u.pitch=pitch||1;u.volume=1;
+      u.onend=fin;u.onerror=fin;lastU=u;
+      if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();
+      try{speechSynthesis.resume()}catch(e){}
+      speechSynthesis.speak(u);
+      setTimeout(fin,est+9000);
+    }catch(e){setTimeout(fin,est)}
+  });
+}
+function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}}
+
+/* ---------- واجهة مساعدة ---------- */
+function toast(t){
+  var el=$("#toast");el.textContent=t;el.classList.add("on");
+  clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove("on")},2200);
+}
+function flash(){
+  var f=$("#flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+  try{navigator.vibrate&&navigator.vibrate([220,110,220])}catch(e){}
+}
+function makeRef(){
+  var d=new Date();
+  return "MG-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+String(Math.floor(1000+Math.random()*9000));
+}
+function fmtDur(ms){var s=Math.round(ms/1000);return pad(Math.floor(s/60))+":"+pad(s%60)}
+function coords(g){return g.lat.toFixed(5)+", "+g.lng.toFixed(5)}
+var GPS={
+  on:function(){return store.get("gps",true)!==false},
+  status:"",busy:false,
+  update:function(cb){
+    if(!navigator.geolocation){S.geo.real=false;GPS.status="هذا المتصفح لا يدعم تحديد الموقع، يُستخدم موقع تجريبي.";cb&&cb();return}
+    GPS.busy=true;GPS.status="جارٍ تحديد موقعك...";if(cb)cb();
+    navigator.geolocation.getCurrentPosition(function(p){
+      S.geo.lat=p.coords.latitude;S.geo.lng=p.coords.longitude;S.geo.acc=Math.round(p.coords.accuracy||0);S.geo.real=true;
+      S.geo.addr="الإحداثيات "+coords(S.geo);GPS.busy=false;GPS.status="تم التقاط موقعك الفعلي";
+      plog("موقع","التقاط الموقع الفعلي، الدقة ± "+S.geo.acc+" م");
+      GPS.rev();if(cb)cb();
+    },function(e){
+      GPS.busy=false;S.geo.real=false;
+      GPS.status=e&&e.code===1?"لم تسمح بالموقع. اسمح به من إعدادات المتصفح للموقع، وإلا يُستخدم موقع تجريبي.":"تعذّر تحديد الموقع، يُستخدم موقع تجريبي.";
+      if(cb)cb();
+    },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  },
+  rev:function(){
+    var g=S.geo,lat=g.lat,lng=g.lng;
+    try{
+      var ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(function(){ctl.abort()},6000);
+      fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ar&zoom=18&lat="+lat+"&lon="+lng,ctl?{signal:ctl.signal}:{}).then(function(r){return r.json()}).then(function(d){
+        if(d&&d.display_name&&S.geo.lat===lat&&S.geo.real){S.geo.addr=String(d.display_name).split("،").slice(0,3).join("،").slice(0,90);if(S.screen==="home")renderHome()}
+      }).catch(function(){});
+    }catch(e){}
+  }
+};
+
+/* ---------- الشاشة 1: البدء السريع ---------- */
+function appbar(t,sub){return '<div class="appbar"><button class="menuBtn" data-act="menu" aria-label="القائمة">'+ico("menu-2",30)+'</button><div class="ttl"><h1>'+t+'</h1><p>'+sub+'</p></div></div>'}
+function idleReset(scr){
+  CL.stop();S.screen=scr;
+  if(S.tick){clearInterval(S.tick);S.tick=null}
+  if(S.state!=="Idle"){S.state="Idle";drawStates()}
+}
+function locCard(){
+  var st=S.geo.real?"تم التقاط موقعك الفعلي":GPS.busy?"جارٍ تحديد موقعك...":"موقع تجريبي";
+  return '<div class="card loc"><div class="lrow"><span class="lic">'+ico("map-pin",30)+'</span><div class="ltx"><b>'+esc(S.geo.addr)+'</b><span class="lst">'+esc(st)+(S.geo.real?' · ± '+S.geo.acc+' م':'')+'</span></div><button class="ghost" data-act="geo">تحديث</button></div>'+
+    (GPS.on()&&!S.geo.real&&!GPS.busy&&GPS.status?'<p class="note">'+esc(GPS.status)+'</p>':'')+'</div>';
+}
+function refreshHome(){if(S.screen==="home")renderHome();else if(S.screen==="text")renderTextReport()}
+function renderHome(){
+  idleReset("home");
+  $("#app").innerHTML='<div class="scr">'+appbar("مُغِيث","بلاغ طوارئ لذوي الإعاقة السمعية والنطقية")+locCard()+
+    '<div class="bigs">'+
+    '<button class="bigb pri" data-act="pic">'+ico("hand-click",40)+'<span>بلاغ بالصور<small>اضغط الصور، بدون كتابة</small></span></button>'+
+    '<button class="bigb" data-act="proxy">'+ico("users",40)+'<span>أبلّغ نيابة عن شخص<small>جار أو قريب أو أي شخص موجود</small></span></button>'+
+    '<button class="bigb" data-act="textrep">'+ico("phone",40)+'<span>بلاغ بالكتابة والنطق<small>لمن يقرأ ويكتب</small></span></button>'+
+    '</div><p class="foot">نسخة تجريبية: لا تتصل بأي جهة طوارئ حقيقية.</p></div>';
+}
+function renderTextReport(){
+  idleReset("text");
+  $("#app").innerHTML='<div class="scr">'+appbar("بلاغ بالكتابة والنطق","اختر حالتك ونوع البلاغ")+
+    '<div class="card"><h2>حالتك</h2><div class="seg" role="radiogroup" aria-label="حالتك">'+
+      Object.keys(MODES).map(function(k){return '<button class="opt" role="radio" aria-checked="'+(k===S.mode)+'" data-mode="'+k+'"><b>'+MODES[k].label+'</b><span>'+MODES[k].desc+'</span></button>'}).join("")+
+    '</div></div>'+
+    '<div class="card"><h2>نوع البلاغ</h2><div class="chips" role="radiogroup" aria-label="نوع البلاغ">'+
+      Object.keys(SC).map(function(k){return '<button class="opt" role="radio" aria-checked="'+(k===S.scenario)+'" data-sc="'+k+'"><b>'+SC[k].label+'</b></button>'}).join("")+
+    '</div></div>'+locCard()+
+    '<button class="cta" data-act="start">ابدأ البلاغ</button>'+
+    '<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+}
+function dstr(t){try{return new Date(t).toLocaleString("ar-SA",{dateStyle:"medium",timeStyle:"short"})}catch(e){return ""}}
+function renderReports(){
+  idleReset("reports");
+  var rep=store.get("reports",[]);
+  var rows=rep.length?'<ul class="rlist">'+rep.map(function(r){
+    var k=PK[r.scenario]||PK.fire;
+    return '<li><button data-rep="'+r.id+'"><span class="ric">'+ico(k.ic,34)+'</span><span class="rtx"><b>'+esc(SC[r.scenario]?SC[r.scenario].label:"")+'</b><small>'+esc(MODES[r.mode]?MODES[r.mode].label:"")+' · '+esc(dstr(r.ts))+'</small><small class="rr">'+esc(r.ref)+'</small></span>'+ico("chevron-left",24)+'</button></li>'}).join("")+'</ul>'
+    :'<div class="empty2">'+ico("history",54)+'<p>لا توجد بلاغات سابقة بعد.</p></div>';
+  $("#app").innerHTML='<div class="scr">'+appbar("بلاغاتي","بلاغاتي السابقة")+rows+'<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+}
+function tog(id,title,desc,on){return '<label class="trow"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'><span class="tx"><b>'+title+'</b><small>'+desc+'</small></span><span class="sw" aria-hidden="true"></span></label>'}
+function renderSettings(){
+  idleReset("settings");
+  $("#app").innerHTML='<div class="scr">'+appbar("الإعدادات","تحكّم في عمل التطبيق")+
+    '<div class="card"><h2>الموقع</h2>'+tog("gpsTog","استخدام موقعي الفعلي (GPS)","يطلب المتصفح إذنك. عند الإيقاف يُستخدم موقع تجريبي ثابت.",GPS.on())+'</div>'+
+    '<div class="card"><h2>إرسال البلاغ</h2>'+
+      tog("relayTog","الإرسال إلى مركز الاستقبال","يصل البلاغ إلى شاشة المتلقي ويعود رده مكتوباً.",isRelay())+
+      tog("rttTog","النص الفوري (RTT)","يصل ما تكتبه حرفاً حرفاً بدلاً من النطق.",isRtt())+'</div>'+
+    '<div class="card"><h2>لوحة العرض</h2>'+tog("panelTog","إظهار لوحة المنظّم","حالات الجلسة وسجل الأحداث بجانب التطبيق (شاشة الحاسوب).",store.get("panel",false))+'</div>'+
+    '<details class="card tools"><summary><b>خيارات متقدمة للتجربة</b></summary>'+
+      '<div><h2>رمز غرفة الاستقبال</h2><input type="text" id="roomCode" dir="ltr" maxlength="12" value="'+esc(store.get("roomCode",""))+'" placeholder="اتركه فارغاً للرمز الافتراضي" autocomplete="off" style="width:100%;border:1.5px solid #cfd8dc;border-radius:10px;padding:10px;font-size:16px"></div>'+
+      '<div style="margin-top:12px"><h2>تجهيز iPhone (مرة واحدة)</h2><ul class="chk">'+IPH.map(function(x,i){return '<li><label><input type="checkbox" data-chk="'+i+'"'+(store.get("chk"+i,false)?' checked':'')+'><span>'+x+'</span></label></li>'}).join("")+'</ul>'+
+      '<button class="ghost" data-act="copyintro">انسخ العبارة التعريفية والموقع</button></div>'+
+      '<div style="margin-top:12px"><h2>اختبار الاستماع</h2><div class="gps"><button class="ghost" data-act="listen">ابدأ الاستماع</button><button class="ghost" data-act="listenstop">إيقاف</button></div>'+
+      '<p class="note" id="lsStatus" role="status">لم يبدأ الاستماع</p>'+
+      '<div id="lsOut" style="min-height:60px;border:1.5px solid #cfd8dc;border-radius:10px;padding:8px;background:#fff;font-size:16px" aria-live="polite"></div></div>'+
+      '<p class="note" id="homeVoice" role="status"></p>'+
+    '</details>'+
+    '<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+  voiceStatus();
+}
+function renderAbout(){
+  idleReset("about");
+  $("#app").innerHTML='<div class="scr">'+appbar("عن مُغِيث","نسخة تجريبية")+
+    '<div class="card"><h2>ما هو مُغِيث؟</h2><p class="abt">تطبيق يساعد الصم والبكم على الإبلاغ عن حالات الطوارئ بالصور والنص والموقع، ويصل ردّ المتلقي مكتوباً أو بصورة واضحة.</p></div>'+
+    '<div class="card"><h2>الخصوصية</h2><p class="abt">يُحفظ ملفك وبلاغاتك على جهازك. يُرسل الموقع مع البلاغ فقط عند بدء البلاغ.</p></div>'+
+    '<div class="card"><h2>تنبيه</h2><p class="abt">هذه نسخة تجريبية لا تتصل بأي جهة طوارئ حقيقية، ولا تغني عن الاتصال بالأرقام الرسمية.</p></div>'+
+    '<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+}
+function menuOpen(){var m=$("#menuWrap");if(m)m.hidden=false}
+function menuClose(){var m=$("#menuWrap");if(m)m.hidden=true}
+function menuInit(){
+  var ph=document.querySelector(".phone");if(!ph||$("#menuWrap"))return;
+  var d=document.createElement("div");d.id="menuWrap";d.hidden=true;
+  d.innerHTML='<div class="scrim" data-go="close"></div><nav class="drawer" aria-label="القائمة"><div class="dh"><b>مُغِيث</b><button class="menuBtn" data-go="close" aria-label="إغلاق">'+ico("x",28)+'</button></div>'+
+    [["home","الرئيسية","home"],["reports","بلاغاتي","history"],["profile","ملفي الشخصي","id"],["settings","الإعدادات","settings"],["about","عن مُغِيث","info-circle"]].map(function(x){return '<button class="mi" data-go="'+x[0]+'">'+ico(x[2],30)+'<span>'+x[1]+'</span></button>'}).join("")+'</nav>';
+  ph.appendChild(d);
+  d.addEventListener("click",function(e){
+    var t=e.target.closest("[data-go]");if(!t)return;
+    var g=t.dataset.go;menuClose();
+    if(g==="home"){S.pendingPhoto="";renderHome()}
+    else if(g==="reports")renderReports();
+    else if(g==="profile")renderProfile();
+    else if(g==="settings")renderSettings();
+    else if(g==="about")renderAbout();
+  });
+}
+
+
+var IC={"flame": "<path d=\"M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235\" />", "car-crash": "<path d=\"M8 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />\n  <path d=\"M7 6l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-5m0 -6h8m-6 0v-5m2 0h-4\" />\n  <path d=\"M14 8v-2\" />\n  <path d=\"M19 12h2\" />\n  <path d=\"M17.5 15.5l1.5 1.5\" />\n  <path d=\"M17.5 8.5l1.5 -1.5\" />", "ambulance": "<path d=\"M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />\n  <path d=\"M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />\n  <path d=\"M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5\" />\n  <path d=\"M6 10h4m-2 -2v4\" />", "alert-triangle": "<path d=\"M12 9v4\" />\n  <path d=\"M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0\" />\n  <path d=\"M12 16h.01\" />", "camera": "<path d=\"M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2\" />\n  <path d=\"M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" />", "users": "<path d=\"M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" />\n  <path d=\"M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2\" />\n  <path d=\"M16 3.13a4 4 0 0 1 0 7.75\" />\n  <path d=\"M21 21v-2a4 4 0 0 0 -3 -3.85\" />", "id": "<path d=\"M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -10\" />\n  <path d=\"M7 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />\n  <path d=\"M15 8l2 0\" />\n  <path d=\"M15 12l2 0\" />\n  <path d=\"M7 16l10 0\" />", "hand-click": "<path d=\"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5\" />\n  <path d=\"M11 11.5v-2a1.5 1.5 0 0 1 3 0v2.5\" />\n  <path d=\"M14 10.5a1.5 1.5 0 0 1 3 0v1.5\" />\n  <path d=\"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7l-.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47\" />\n  <path d=\"M5 3l-1 -1\" />\n  <path d=\"M4 7h-1\" />\n  <path d=\"M14 3l1 -1\" />\n  <path d=\"M15 6h1\" />", "check": "<path d=\"M5 12l5 5l10 -10\" />", "x": "<path d=\"M18 6l-12 12\" />\n  <path d=\"M6 6l12 12\" />", "repeat": "<path d=\"M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3\" />\n  <path d=\"M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3\" />", "help": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" />\n  <path d=\"M12 17l0 .01\" />\n  <path d=\"M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4\" />", "map-pin": "<path d=\"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" />\n  <path d=\"M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0\" />", "ear-off": "<path d=\"M6 10c0 -1.146 .277 -2.245 .78 -3.219m1.792 -2.208a7 7 0 0 1 10.428 9.027a10 10 0 0 1 -.633 .762m-2.045 1.96a8 8 0 0 0 -1.322 2.278a4.5 4.5 0 0 1 -6.8 1.4\" />\n  <path d=\"M11.42 7.414a3 3 0 0 1 4.131 4.13\" />\n  <path d=\"M3 3l18 18\" />", "microphone-off": "<path d=\"M3 3l18 18\" />\n  <path d=\"M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1 -.13 .874m-2 2a3 3 0 0 1 -3.87 -2.872v-1\" />\n  <path d=\"M5 10a7 7 0 0 0 10.846 5.85m2 -2a6.967 6.967 0 0 0 1.152 -3.85\" />\n  <path d=\"M8 21l8 0\" />\n  <path d=\"M12 17l0 4\" />", "hand-off": "<path d=\"M3 3l18 18\" />\n  <path d=\"M8 13.5v-5.5m.44 -3.562a1.5 1.5 0 0 1 2.56 1.062v1.5m0 4.008v.992m0 -6.5v-2a1.5 1.5 0 1 1 3 0v6.5m0 -4.5a1.5 1.5 0 0 1 3 0v6.5m0 -4.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2c-2.114 -.292 -3.956 -1.397 -5 -3l-2.7 -5.25a1.7 1.7 0 0 1 2.75 -2l.9 1.75\" />", "phone": "<path d=\"M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2\" />", "fire-hydrant": "<path d=\"M5 21h14\" />\n  <path d=\"M17 21v-5h1a1 1 0 0 0 1 -1v-2a1 1 0 0 0 -1 -1h-1v-4a5 5 0 0 0 -10 0v4h-1a1 1 0 0 0 -1 1v2a1 1 0 0 0 1 1h1v5\" />\n  <path d=\"M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0\" />\n  <path d=\"M6 8h12\" />", "shield-check": "<path d=\"M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06\" />\n  <path d=\"M15 19l2 2l4 -4\" />", "arrow-right": "<path d=\"M5 12l14 0\" />\n  <path d=\"M13 18l6 -6\" />\n  <path d=\"M13 6l6 6\" />", "user-exclamation": "<path d=\"M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0\" />\n  <path d=\"M6 21v-2a4 4 0 0 1 4 -4h4c.348 0 .686 .045 1.008 .128\" />\n  <path d=\"M19 16v3\" />\n  <path d=\"M19 22v.01\" />", "photo": "<path d=\"M15 8h.01\" />\n  <path d=\"M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12\" />\n  <path d=\"M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5\" />\n  <path d=\"M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3\" />", "user": "<path d=\"M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0\" />\n  <path d=\"M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2\" />", "menu-2": "<path d=\"M4 6l16 0\" />\n  <path d=\"M4 12l16 0\" />\n  <path d=\"M4 18l16 0\" />", "settings": "<path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065\" />\n  <path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\" />", "history": "<path d=\"M12 8l0 4l2 2\" />\n  <path d=\"M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5\" />", "info-circle": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0\" />\n  <path d=\"M12 9h.01\" />\n  <path d=\"M11 12h1v4h1\" />", "home": "<path d=\"M5 12l-2 0l9 -9l9 9l-2 0\" />\n  <path d=\"M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7\" />\n  <path d=\"M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6\" />", "list-details": "<path d=\"M13 5h8\" />\n  <path d=\"M13 9h5\" />\n  <path d=\"M13 15h8\" />\n  <path d=\"M13 19h5\" />\n  <path d=\"M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4\" />\n  <path d=\"M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4\" />", "chevron-left": "<path d=\"M15 6l-6 6l6 6\" />", "user-circle": "<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\" />\n  <path d=\"M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0\" />\n  <path d=\"M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855\" />", "bell": "<path d=\"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6\" />\n  <path d=\"M9 17v1a3 3 0 0 0 6 0v-1\" />"};
+function ico(n,sz){return IC[n]?'<svg class="ico" width="'+(sz||28)+'" height="'+(sz||28)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[n]+'</svg>':'<span class="num">'+esc(n)+'</span>'}
+
+/* ---------- البلاغ بالصور ---------- */
+var PK={
+  fire:{ic:"flame",l:"حريق",s:"يوجد حريق."},
+  accident:{ic:"car-crash",l:"حادث",s:"وقع حادث مروري."},
+  medical:{ic:"ambulance",l:"مريض أو مصاب",s:"حالة طبية طارئة."},
+  security:{ic:"alert-triangle",l:"خطر أو اعتداء",s:"أنا في خطر أمني."}
+};
+var YN=function(y,n){return [["check","نعم",y],["x","لا",n]]};
+var PQ={
+  fire:[{q:"هل يوجد أشخاص بداخل المبنى؟",o:YN("يوجد أشخاص بداخل المبنى.","لا يوجد أشخاص بداخل المبنى.")}],
+  accident:[{q:"كم عدد المصابين؟",o:[["0","لا أحد","لا يوجد مصابون."],["1","واحد","عدد المصابين: واحد."],["2","اثنان","عدد المصابين: اثنان."],["3+","أكثر","عدد المصابين: ثلاثة أو أكثر."]]}],
+  medical:[{q:"هل المريض واعٍ؟",o:YN("المريض واعٍ.","المريض فاقد الوعي.")},{q:"من هو المريض؟",o:[["user","أنا","المريض هو أنا."],["users","شخص آخر","المريض شخص آخر بجانبي."]]}],
+  security:[{q:"هل الخطر قريب منك الآن؟",o:YN("الخطر قريب مني الآن.","الخطر ليس قريباً مني.")}]
+};
+var PR=[
+  ["check","نعم","نعم"],["x","لا","لا"],["repeat","كرر","كرر من فضلك"],["help","لا أفهم","لا أفهم، أرجو التبسيط"],
+  ["ambulance","إسعاف","أحتاج إسعافاً"],["fire-hydrant","دفاع مدني","أحتاج الدفاع المدني"],["shield-check","شرطة","أحتاج الشرطة"],["map-pin","موقعي","موقعي: "]
+];
+var WHO={deaf:{ic:"ear-off",l:"أصم",mode:"deaf"},mute:{ic:"microphone-off",l:"أبكم",mode:"mute"},deafmute:{ic:"hand-off",l:"أصم وأبكم",mode:"deafmute"},unknown:{ic:"help",l:"لا أعرف",mode:"deafmute"}};
+function picSentence(){
+  var p=S.pic,k=PK[p.kind],t=k.s;
+  (PQ[p.kind]||[]).forEach(function(q,i){var a=p.ans[i];if(a!=null)t+=" "+q.o[a][2]});
+  return t;
+}
+function camBtn(){return '<button class="bigb" data-act="cam">'+ico("camera",34)+'<span>أرِ المتلقي بالكاميرا</span></button>'}
+function renderPic(){
+  S.screen="pic";
+  var p=S.pic,qs=p.kind?(PQ[p.kind]||[]):[],h="";
+  var back='<button class="picBack" data-pic="back">رجوع</button>';
+  var head=S.proxyWho?'<div class="px">بلاغ نيابة عن شخص '+WHO[S.proxyWho].l+'</div>':'';
+  if(!p.kind){
+    h='<div class="pstep">الخطوة 1</div><div class="pq">ماذا حدث؟</div><div class="pgrid">'+
+      Object.keys(PK).map(function(k){return '<button data-pic="kind" data-v="'+k+'"><span class="ic">'+ico(PK[k].ic,52)+'</span><b>'+PK[k].l+'</b></button>'}).join("")+'</div>'+camBtn()+
+      (S.pendingPhoto?'<div class="psum" style="padding:8px"><img class="pimg" src="'+S.pendingPhoto+'" alt="الصورة المرفقة"><p style="font-size:15px">الصورة جاهزة وستُرسل مع البلاغ</p></div>':'');
+  }else if(p.step<qs.length){
+    var q=qs[p.step],g=q.o.length>2?" g3":"";
+    h='<div class="pstep">الخطوة '+(p.step+2)+'</div><div class="psum" style="padding:8px"><span class="ic">'+ico(PK[p.kind].ic,44)+'</span></div>'+
+      '<div class="pq">'+esc(q.q)+'</div><div class="pgrid'+g+'">'+q.o.map(function(o,i){return '<button data-pic="ans" data-v="'+i+'"><span class="ic">'+ico(o[0],g?38:52)+'</span><b>'+o[1]+'</b></button>'}).join("")+'</div>';
+  }else{
+    h='<div class="pstep">آخر خطوة</div><div class="psum"><span class="ic">'+ico(PK[p.kind].ic,60)+'</span><p>'+esc(picSentence())+'</p><p style="font-size:16px;font-weight:600">موقعك: '+esc(S.geo.addr)+'</p>'+
+      (S.pendingPhoto?'<img class="pimg" src="'+S.pendingPhoto+'" alt="الصورة المرفقة">':'')+'</div>'+camBtn()+
+      '<button class="picSend" data-pic="send">'+ico("phone",30)+'<span>إرسال البلاغ الآن</span></button>';
+  }
+  $("#app").innerHTML='<div class="scr">'+appbar(S.proxyWho?'بلاغ بالنيابة':'بلاغ بالصور','اضغط الصورة المناسبة، بدون كتابة')+head+h+
+    '<div class="row2">'+back+'</div></div>';
+}
+function picStart(who){S.proxyWho=who||"";S.pic={kind:"",step:0,ans:{}};renderPic()}
+function renderProxy(){
+  S.screen="proxy";
+  $("#app").innerHTML='<div class="scr">'+appbar('بلاغ بالنيابة','تبلّغ عن شخص آخر يحتاج مساعدة')+
+    '<div class="pq">من يحتاج المساعدة؟</div><div class="pgrid">'+
+    Object.keys(WHO).map(function(k){return '<button data-px="'+k+'"><span class="ic">'+ico(WHO[k].ic,48)+'</span><b>'+WHO[k].l+'</b></button>'}).join("")+'</div>'+
+    '<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+}
+function renderProfile(){
+  S.screen="profile";
+  var pr=store.get("profile",{name:"",note:"",mode:S.mode});
+  $("#app").innerHTML='<div class="scr">'+appbar('ملفي الشخصي','يُحفظ على جهازك ويُرسل مع كل بلاغ')+
+    '<div class="card"><h2>حالتي</h2><div class="pgrid g3">'+
+    ["deaf","mute","deafmute"].map(function(k){return '<button data-pmode="'+k+'" style="'+(pr.mode===k?'border-color:var(--g);background:var(--g-l)':'')+'"><span class="ic">'+ico(WHO[k].ic,38)+'</span><b>'+WHO[k].l+'</b></button>'}).join("")+'</div></div>'+
+    '<div class="card"><h2>معلومات مفيدة للمتلقي</h2><label class="note" for="pfName">الاسم</label><input type="text" id="pfName" maxlength="40" value="'+esc(pr.name)+'" placeholder="اسم وهمي للتجربة"><label class="note" for="pfNote">ملاحظة صحية أو عنوان المنزل</label><input type="text" id="pfNote" maxlength="80" value="'+esc(pr.note)+'" placeholder="مثال: مريض سكري"></div>'+
+    '<button class="picSend" data-act="saveprofile">'+ico("check",30)+'<span>حفظ</span></button>'+
+    '<p class="note">للتجربة فقط: لا تكتب بيانات حقيقية. تُرسل المعلومات عبر خدمة عامة.</p>'+
+    '<div class="row2"><button class="picBack" data-act="home">رجوع</button></div></div>';
+}
+/* ---------- الكاميرا ---------- */
+function camPick(){
+  var i=$("#camIn");
+  if(!i){i=document.createElement("input");i.type="file";i.accept="image/*";i.setAttribute("capture","environment");i.id="camIn";i.hidden=true;i.addEventListener("change",camGot);document.body.appendChild(i)}
+  i.value="";i.click();
+}
+function camGot(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var img=new Image(),u=URL.createObjectURL(f);
+  img.onload=function(){
+    var mx=480,k=Math.min(1,mx/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    var q=0.5,d=c.toDataURL("image/jpeg",q);
+    while(d.length>36000&&q>0.2){q-=0.1;d=c.toDataURL("image/jpeg",q)}
+    photoReady(d);
+  };
+  img.onerror=function(){toast("تعذّر قراءة الصورة")};
+  img.src=u;
+}
+function photoReady(d){
+  if(S.screen==="chat"&&S.session){
+    var m=addMsg("out","صورة من الكاميرا",{img:d,auto:true});setStatus(m,sentLbl());RL.photo(d,m);
+  }else{S.pendingPhoto=d;if(S.screen==="pic")renderPic()}
+}
+/* ---------- الشاشة 2: المحادثة ---------- */
+function renderChat(){
+  S.screen="chat";
+  var m=MODES[S.mode],sc=SC[S.scenario];
+  $("#app").innerHTML=
+  '<div class="chat">'+
+    '<div class="chead"><div class="who"><span class="chip" id="modeChip"></span><span class="chip alt">'+esc(sc.label)+'</span></div>'+
+      '<button class="endbtn" data-act="end">إنهاء وحفظ</button></div>'+
+    '<div class="turn" id="turn" role="status" aria-live="polite"><div class="tl" id="tl"></div><div class="ts" id="ts"></div><div class="bar" id="bar" hidden><i></i></div></div>'+
+    '<div class="line" id="line" data-dir=""><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span id="lineTxt">خط المكالمة (محاكى): صامت</span></div>'+
+    '<div class="log" id="log" aria-live="polite"></div>'+
+    '<div class="quick cp"><button type="button" data-act="copyintro">انسخ العبارة والموقع للنطق المباشر</button><button type="button" data-act="copytxt">انسخ ما في الحقل</button></div>'+
+    '<div class="quick" id="quick"></div>'+
+    '<div class="rttPrev" id="rttPrevBox" hidden><b>يراه المتلقي الآن:</b> <span id="rttPrev"></span></div>'+
+    '<form class="comp" id="comp" autocomplete="off"><input id="txt" type="text" aria-label="اكتب رسالتك" placeholder="اكتب هنا..." maxlength="200"><button type="submit" id="sendBtn">انطق وأرسل</button></form>'+
+    '<div class="tools"><button class="ghost" id="liveBtn" data-act="togglelisten" aria-pressed="true">الاستماع إلى المتلقي</button><button class="sim" id="simBtn" data-act="sim">محاكاة رد صوتي من متلقي البلاغ</button></div>'+
+  '</div>';
+  var q=$("#quick");
+  if(S.picMode){
+    var pg=document.createElement("div");pg.id="picGrid";pg.className="pgrid g3";
+    pg.innerHTML=PR.map(function(o){return '<button type="button" data-phrase="'+esc(o[2])+'"><span class="ic">'+ico(o[0],34)+'</span><b>'+o[1]+'</b></button>'}).join("")+'<button type="button" data-act="cam"><span class="ic">'+ico("camera",34)+'</span><b>كاميرا</b></button>';
+    var cmp=$("#comp");cmp.parentNode.insertBefore(pg,cmp);
+    cmp.style.display="none";q.style.display="none";
+    document.querySelectorAll(".quick.cp,.tools").forEach(function(x){x.style.display="none"});
+  }
+  q.innerHTML=sc.phrases.concat(COMMON).map(function(p){
+    return '<button type="button" data-phrase="'+esc(p)+'">'+esc(p)+'</button>';
+  }).join("");
+  S.session.msgs.forEach(function(x){drawMsg(x)});
+  updateChat();CL.draw();
+  var pb=$("#rttPrevBox");if(pb)pb.hidden=!store.get("rtt",false)||isRelay();
+  if(isRelay()||isRtt()){var lb=$("#liveBtn");if(lb)lb.hidden=true}
+  if(isRelay()){document.querySelectorAll(".quick.cp").forEach(function(x){x.style.display="none"});var sb=$("#simBtn");if(sb)sb.style.display="none";var lb2=$("#liveBtn");if(lb2)lb2.style.display="none"}
+}
+function updateChat(){
+  if(S.screen!=="chat")return;
+  var m=MODES[S.mode],t=TURN[S.state]||TURN.ListeningAndTranscribing;
+  $("#modeChip").textContent=m.label;
+  $("#log").classList.toggle("big",m.big||!!S.picMode);
+  var turn=$("#turn");turn.dataset.c=t.c;
+  $("#tl").textContent=t.t;
+  $("#ts").textContent=(S.picMode&&S.state==="Composing")?"اضغط الصورة المناسبة للرد.":S.state==="ListeningAndTranscribing"
+    ?(m.hears?"تسمع المتلقي مباشرة، والنص يظهر لدعمك.":"يُحوَّل كلامه إلى نص على الشاشة، وستصلك إشارة بصرية واهتزاز.")
+    :t.s;
+  var comp=S.state==="Composing";
+  $("#sendBtn").disabled=!comp;
+  $("#sendBtn").textContent=comp?((isRelay()||isRtt())?"أرسل":"انطق وأرسل"):"بانتظار دورك";
+  document.querySelectorAll("#quick button,#picGrid button").forEach(function(b){b.disabled=!comp});
+  var done=S.replyIdx>=SC[S.scenario].replies.length;
+  var sim=$("#simBtn");
+  sim.disabled=S.state!=="ListeningAndTranscribing"||done;
+  sim.textContent=done?"انتهت ردود السيناريو، أنهِ البلاغ":"محاكاة رد صوتي من متلقي البلاغ ("+(S.replyIdx+1)+" من 3)";
+  document.querySelectorAll("[data-live]").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.live===S.mode)});
+  var bar=$("#bar");bar.hidden=!comp;
+}
+function setLine(dir){
+  var l=$("#line");if(!l)return;
+  l.dataset.dir=dir||"";
+  $("#lineTxt").textContent=dir==="out"?"يُرسَل إلى المتلقي (محاكى)":dir==="in"?"يصل من المتلقي (محاكى)":"خط المكالمة (محاكى): صامت";
+}
+var mid=0;
+function addMsg(who,text,extra){
+  var m=Object.assign({id:++mid,t:Date.now(),who:who,text:text,status:""},extra||{});
+  S.session.msgs.push(m);drawMsg(m);return m;
+}
+function drawMsg(m){
+  var log=$("#log");if(!log)return;
+  var d=document.createElement("div");
+  d.className="msg "+m.who;
+  d.innerHTML=body(m);
+  log.appendChild(d);msgEls[m.id]=d;log.scrollTop=log.scrollHeight;
+}
+function body(m){
+  if(m.who==="sys")return esc(m.text);
+  return (m.icon?'<i class="bic">'+ico(m.icon,48)+'</i>':'')+(m.img?'<img class="mimg" src="'+m.img+'" alt="صورة من الكاميرا">':'')+'<span>'+esc(m.text)+'</span><small>'+(m.who==="out"?(m.kind==="intro"?"عبارة تعريفية":m.auto?"تلقائي":"أنت"):"المتلقي")+(m.status?" · "+esc(m.status):"")+'</small>';
+}
+function setStatus(m,s){m.status=s;var el=msgEls[m.id];if(el)el.innerHTML=body(m)}
+
+/* ---------- مركز الترحيل (محاكاة) ---------- */
+var DEFAULT_ROOM="mgq7k2x9";
+function isRelay(){return store.get("relay",true)!==false}
+var RL={
+  bases:function(){return window.NTFY_BASE?[window.NTFY_BASE]:["https://ntfy.sh","https://ntfy.envs.net"]},
+  code:function(){return String(store.get("roomCode","")||DEFAULT_ROOM).trim().toLowerCase()},
+  sinceMap:{},seen:{},errShown:false,okAny:false,
+  hub:function(){try{var v=JSON.parse(localStorage.getItem("mughith.relayHub"));if(v&&v.sessions&&v.msgs)return v}catch(e){}return RL.mem||{sessions:{},msgs:[]}},
+  save:function(h){RL.mem=h;try{localStorage.setItem("mughith.relayHub",JSON.stringify(h))}catch(e){}},
+  post:function(o){
+    var c=RL.code();if(!c)return;
+    var bs=RL.bases(),n=0,okc=0;
+    bs.forEach(function(b){
+      try{fetch(b+"/mughith-demo-"+c,{method:"POST",body:JSON.stringify(o)}).then(function(r){if(r.ok)okc++}).catch(function(){}).then(function(){if(++n===bs.length&&!okc)RL.fail()})}catch(e){if(++n===bs.length&&!okc)RL.fail()}
+    });
+  },
+  fail:function(){if(RL.errShown)return;RL.errShown=true;toast("تعذّر الاتصال بمركز الاستقبال. تحقق من الإنترنت.")},
+  net:function(){
+    var c=RL.code();if(!c||!S.session)return;
+    RL.bases().forEach(function(b){
+      var sn=RL.sinceMap[b]||"all";
+      fetch(b+"/mughith-demo-"+c+"/json?poll=1&since="+encodeURIComponent(sn)).then(function(r){return r.text()}).then(function(t){
+        t.split("\n").forEach(function(line){
+          if(!line.trim())return;
+          try{var d=JSON.parse(line);if(d.id)RL.sinceMap[b]=d.id;if(d.event!=="message")return;var x=JSON.parse(d.message);if(x&&x.from==="emp")RL.apply(x)}catch(e){}
+        });
+      }).catch(function(){});
+    });
+  },
+  reset:function(){
+    if(!isRelay()||!S.session)return;
+    var h=RL.hub(),sid=S.session.id;
+    var meta={ref:S.session.ref,modeLabel:MODES[S.session.mode].label,scLabel:SC[S.session.scenario].label,addr:S.geo.addr,coords:coords(S.geo),ended:false,proxy:!!S.session.proxy};
+    h.sessions[sid]=meta;
+    var ids=Object.keys(h.sessions).sort(function(a,b){return b-a}).slice(0,6);
+    Object.keys(h.sessions).forEach(function(k){if(ids.indexOf(k)<0)delete h.sessions[k]});
+    h.msgs=h.msgs.filter(function(m){return ids.indexOf(String(m.sid))>=0});
+    RL.save(h);RL.seen={};RL.sinceMap={};RL.errShown=false;
+    RL.post({from:"rep",kind:"session",sid:sid,meta:meta,ts:Date.now()});
+    clearInterval(RL.t);RL.net();RL.t=setInterval(RL.poll,1500);clearInterval(RL.t2);RL.t2=setInterval(RL.net,6000);
+  },
+  end:function(){
+    clearInterval(RL.t);clearInterval(RL.t2);
+    if(!isRelay()||!S.session)return;
+    var h=RL.hub(),x=h.sessions[S.session.id];if(x){x.ended=true;RL.save(h)}
+    RL.post({from:"rep",kind:"end",sid:S.session.id,ts:Date.now()});
+  },
+  pass:function(m){
+    if(!isRelay()||!S.session||!m)return;
+    var h=RL.hub(),id=S.session.id+"-"+m.id;
+    m.rid=id;
+    var o={id:id,sid:S.session.id,from:"rep",kind:"msg",text:m.text,ts:Date.now(),ack:false};
+    h.msgs.push(o);
+    RL.save(h);
+    RL.post(o);
+  },
+  photo:function(d,m){
+    if(!S.session)return;
+    var sid=S.session.id,iid=sid+"-p"+Date.now(),n=Math.ceil(d.length/3000),i=0;
+    var h=RL.hub();h.msgs.push({id:iid,sid:sid,from:"rep",kind:"msg",text:"صورة من المبلّغ",img:d,ts:Date.now(),ack:false});
+    try{RL.save(h)}catch(e){}
+    (function next(){
+      if(i>=n)return;
+      RL.post({from:"rep",kind:"imgchunk",sid:sid,iid:iid,i:i,n:n,d:d.slice(i*3000,(i+1)*3000),ts:Date.now()});
+      i++;setTimeout(next,350);
+    })();
+  },
+  apply:function(x){
+    if(!S.session||String(x.sid)!==String(S.session.id)||x.from!=="emp"||RL.seen[x.id])return;
+    RL.seen[x.id]=1;
+    if(x.kind==="ack"){
+      S.session.msgs.forEach(function(m){if(m.rid===x.ref)setStatus(m,"وصلت إلى المتلقي")});
+    }else if(x.kind==="reply"){
+      addMsg("in",x.text,{status:"رد المتلقي",icon:x.icon});
+      plog("نص","وصل رد المتلقي: "+x.text.slice(0,28));
+      if(S.state==="ListeningAndTranscribing"||S.state==="Composing"){
+        if(MODES[S.mode].alerts){flash()}
+        if(S.state==="ListeningAndTranscribing"){setLine(null);go("Composing");S.compSince=Date.now();S.typed=false}
+      }
+      updateChat();
+    }
+  },
+  poll:function(){
+    if(!S.session||S.screen!=="chat")return;
+    RL.hub().msgs.forEach(function(x){if(x.from==="emp")RL.apply(x)});
+  }
+};
+function sentLbl(){return isRelay()?"أُرسلت":"وصلت كتابةً"}
+
+/* ---------- وضع النص الفوري RTT ---------- */
+function isRtt(){return !!(store.get("rtt",false)||isRelay())}
+async function typeInto(m,text,ms){
+  var sp=null,n=0;
+  for(var i=1;i<=text.length;i++){
+    if(!S.session)return;
+    var el=msgEls[m.id];if(!el)return;
+    sp=el.querySelector("span");if(sp)sp.textContent=text.slice(0,i);
+    var log=$("#log");if(log)log.scrollTop=log.scrollHeight;
+    await sleep(ms||38);
+  }
+  m.text=text;
+}
+async function deliver(m,text,ms){
+  if(isRtt()){m.text="";var el=msgEls[m.id];if(el){var sp=el.querySelector("span");if(sp)sp.textContent=""}await typeInto(m,text,ms)}
+  else await speak(text);
+}
+
+/* ---------- سير البلاغ ---------- */
+async function startCall(){
+  unlockSpeech();
+  S.replyIdx=0;S.typed=false;
+  var sid=Date.now();
+  S.session={id:sid,ref:makeRef(),startedAt:sid,mode:S.mode,scenario:S.scenario,geo:Object.assign({},S.geo),msgs:[],proxy:!!S.pendingProxy};
+  plog("مكالمة","بدء اتصال خلوي عادي (محاكى) باسم "+MODES[S.mode].label);
+  S.state="IntroSpeaking";drawStates();plog("حالة","الانتقال إلى IntroSpeaking");
+  renderChat();RL.reset();
+  addMsg("sys",isRelay()?"تم الاتصال. يُرسل مُغِيث بلاغك الآن، وسيصلك رد المتلقي هنا مكتوباً.":"اتصال خلوي عادي بدون إنترنت (محاكى). تبدأ العبارة التعريفية من المبلّغ الآن.");
+  setLine("out");
+  var intro=MODES[S.session.mode].intro;
+  if(isRelay())intro=intro.replace("سيصلك كلامه بصوت آلي، ورده يصل إليه نصاً","سيصلك كلامه، وسيصله ردك مكتوباً");
+  if(S.session.proxy)intro="هذا بلاغ طوارئ يرسله شخص نيابة عن شخص آخر. التواصل كتابةً فقط، وسيصله ردكم مكتوباً. يرجى استخدام أسئلة نعم أو لا.";
+  var m=addMsg("out",intro,{kind:"intro"});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة العبارة التعريفية بالنص الفوري":"نطق العبارة التعريفية");
+  await deliver(m,intro);
+  if(!alive(sid))return;
+  setStatus(m,isRtt()?sentLbl():"نُطقت للمتلقي");RL.pass(m);
+  var lm=addMsg("out","موقعي: "+S.geo.addr+".",{auto:true});plog(isRtt()?"نص":"صوت",isRtt()?"كتابة الموقع تلقائياً":"نطق الموقع تلقائياً");
+  await deliver(lm,"موقعي: "+S.geo.addr+".");
+  if(!alive(sid))return;
+  setStatus(lm,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(lm);setLine(null);
+  if(isRelay()&&alive(sid)){
+    var cm=addMsg("out",(S.picMode&&S.picText?S.picText:"نوع البلاغ: "+SC[S.session.scenario].label+"."),{auto:true});
+    await deliver(cm,cm.text);
+    if(!alive(sid))return;
+    setStatus(cm,sentLbl());RL.pass(cm);
+    var pf=store.get("profile",null);
+    if(!S.session.proxy&&pf&&(pf.name||pf.note)&&alive(sid)){
+      var pm=addMsg("out","بيانات المبلّغ: "+(pf.name?"الاسم "+pf.name+". ":"")+(pf.note?pf.note+".":""),{auto:true});
+      await deliver(pm,pm.text);if(!alive(sid))return;setStatus(pm,sentLbl());RL.pass(pm);
+    }
+    if(S.pendingPhoto&&alive(sid)){var ph=S.pendingPhoto;S.pendingPhoto="";var pmm=addMsg("out","صورة من الكاميرا",{img:ph,auto:true});setStatus(pmm,sentLbl());RL.photo(ph,pmm)}
+  }
+  go("ListeningAndTranscribing");
+  if(S.session.msgs.some(function(x){return x.who==="in"})){go("Composing");updateChat()}
+  CL.start();
+  S.compSince=Date.now();
+  S.tick=setInterval(tickGrace,1000);
+}
+function alive(sid){return S.session&&S.session.id===sid&&S.screen==="chat"}
+
+async function doSend(text,auto){
+  text=(text||"").trim();
+  if(!text||S.state!=="Composing"||!S.session)return;
+  var sid=S.session.id;
+  var m=addMsg("out",text,{auto:!!auto});
+  go("SpeakingToCall");setLine("out");plog(isRtt()?"نص":"صوت",(isRtt()?"إرسال نصي فوري: ":"نطق إلى المكالمة: ")+text.slice(0,28));
+  await deliver(m,text,28);
+  if(!alive(sid))return;
+  setStatus(m,isRtt()?sentLbl():"نُطق للمتلقي");RL.pass(m);setLine(null);
+  var pv=$("#rttPrev");if(pv)pv.textContent="";
+  go("ListeningAndTranscribing");
+}
+
+async function operatorReply(){
+  if(S.state!=="ListeningAndTranscribing"||!S.session)return;
+  var sc=SC[S.session.scenario],text=sc.replies[S.replyIdx];
+  if(!text)return;
+  S.replyIdx++;
+  var sid=S.session.id,mode=MODES[S.mode];
+  updateChat();
+  if(isRtt()){
+    setLine("in");plog("نص","استقبال نص المتلقي أثناء كتابته (RTT محاكى)");
+    var rm=addMsg("in","",{status:"يكتب الآن..."});
+    await typeInto(rm,text,55);
+    if(!alive(sid))return;
+    setStatus(rm,"وصل كتابةً");
+    if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
+    setLine(null);
+    if(S.replyIdx>=sc.replies.length)addMsg("sys","انتهى السيناريو التجريبي. يمكنك الرد أو إنهاء البلاغ وحفظه.");
+    go("Composing");S.compSince=Date.now();S.typed=false;updateChat();return;
+  }
+  setLine("in");plog("صوت","استقبال صوت المتلقي وتحويله إلى نص (STT محاكى)");
+  var tr=addMsg("sys","جارٍ تحويل صوت المتلقي إلى نص...");
+  var voice=mode.hears?speak(text,0.8):null;
+  await sleep(1100);
+  if(!alive(sid))return;
+  var el=msgEls[tr.id];if(el)el.remove();
+  S.session.msgs=S.session.msgs.filter(function(x){return x.id!==tr.id});
+  addMsg("in",text,{status:mode.hears?"سُمع ونُسخ":"مكتوب من الصوت"});
+  if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
+  if(voice)await voice;
+  if(!alive(sid))return;
+  setLine(null);
+  if(S.replyIdx>=sc.replies.length)addMsg("sys","انتهى السيناريو التجريبي. يمكنك الرد أو إنهاء البلاغ وحفظه.");
+  go("Composing");S.compSince=Date.now();S.typed=false;
+  updateChat();
+}
+
+function tickGrace(){
+  if(S.screen!=="chat"||!S.session)return;
+  if(S.state!=="Composing")return;
+  var m=MODES[S.mode],el=(Date.now()-S.compSince)/1000;
+  var bar=$("#bar i");if(bar)bar.style.width=Math.min(100,el/m.grace*100)+"%";
+  if(el>=m.grace){
+    plog("واجهة","انتهت المهلة، إرسال عبارة «ما زلت على الخط» تلقائياً");
+    doSend(S.mode==="mute"?"ما زلت على الخط. سأكتب ردي الآن، أرجو الانتظار.":"ما زلت على الخط. أكتب ردي الآن، أرجو الانتظار.",true);
+  }
+}
+
+function endCall(){
+  if(!S.session)return;
+  RL.end();
+  CL.stop();
+  stopSpeech();
+  if(S.tick){clearInterval(S.tick);S.tick=null}
+  var s=S.session;
+  go("EndedSaved");
+  var rep={id:s.id,ref:s.ref,ts:Date.now(),started:s.startedAt,mode:s.mode,scenario:s.scenario,geo:s.geo,
+    msgs:s.msgs.filter(function(x){return x.who!=="sys"||x.text.indexOf("جارٍ")!==0}).map(function(x){return {t:x.t,who:x.who,text:x.text,status:x.status,kind:x.kind||"",auto:!!x.auto}})};
+  var all=store.get("reports",[]);all.unshift(rep);store.set("reports",all.slice(0,30));
+  plog("تخزين","حُفظ البلاغ محلياً برقم "+rep.ref);
+  S.session=null;
+  renderSummary(rep,false);
+}
+
+/* ---------- الشاشة 3: الملخص ---------- */
+function renderSummary(r,old){
+  S.screen="summary";
+  var who={out:"أنت (نطق آلي)",in:"المتلقي",sys:"النظام"};
+  $("#app").innerHTML=
+  '<div class="scr sum">'+
+    '<div class="ok"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#0B6E4F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
+      '<h1 style="font-size:20px">'+(old?"بلاغ محفوظ":"تم حفظ البلاغ على هذا الجهاز")+'</h1>'+
+      '<div class="ref">'+esc(r.ref)+'</div><p class="note">لا يُرسل أي شيء إلى خارج الجهاز.</p></div>'+
+    '<div class="card"><dl class="meta">'+
+      '<dt>الحالة</dt><dd>'+esc(MODES[r.mode]?MODES[r.mode].label:"")+'</dd>'+
+      '<dt>السيناريو</dt><dd>'+esc(SC[r.scenario]?SC[r.scenario].label:"")+'</dd>'+
+      '<dt>الوقت</dt><dd>'+clock(r.started)+'</dd>'+
+      '<dt>المدة</dt><dd style="direction:ltr;text-align:right">'+fmtDur((r.ts||r.started)-r.started)+'</dd>'+
+      '<dt>الموقع</dt><dd>'+esc(r.geo.addr)+' (تجريبي)</dd>'+
+      '<dt>الإحداثيات</dt><dd style="direction:ltr;text-align:right">'+coords(r.geo)+'</dd>'+
+    '</dl></div>'+
+    '<div class="card"><h2>السجل الزمني للمحادثة</h2><ol class="tl-list">'+
+      r.msgs.map(function(m){
+        return '<li><time>'+clock(m.t)+'</time><div><b>'+(m.kind==="intro"?"عبارة تعريفية":who[m.who])+(m.auto?" (تلقائي)":"")+'</b> '+esc(m.text)+(m.status?'<em>'+esc(m.status)+'</em>':'')+'</div></li>';
+      }).join("")+
+    '</ol></div>'+
+    '<div class="row2"><button class="solid" data-act="redial" data-sc="'+r.scenario+'" data-mode="'+r.mode+'" data-redial="1">إعادة الاتصال السريع</button><button class="outline" data-act="home">الرئيسية</button></div>'+
+  '</div>';
+}
+
+/* ---------- الأحداث ---------- */
+$("#app").addEventListener("click",function(e){
+  var t=e.target.closest("button");if(!t)return;
+  if(t.dataset.redial){
+    S.picMode=false;S.picText="";S.pendingProxy=false;
+    if(SC[t.dataset.sc])S.scenario=t.dataset.sc;
+    if(MODES[t.dataset.mode])S.mode=t.dataset.mode;
+    startCall();return;
+  }
+  if(t.dataset.mode&&S.screen==="text"){S.mode=t.dataset.mode;store.set("mode",S.mode);plog("واجهة","تغيير الحالة المسجّلة إلى "+MODES[S.mode].label);renderTextReport();return}
+  if(t.dataset.sc&&S.screen==="text"){S.scenario=t.dataset.sc;store.set("scenario",S.scenario);renderTextReport();return}
+  if(t.dataset.live){
+    S.mode=t.dataset.live;store.set("mode",S.mode);
+    if(S.session){addMsg("sys","تبدّلت حالتك إلى: "+MODES[S.mode].label);plog("واجهة","تبديل الحالة أثناء البلاغ إلى "+MODES[S.mode].label)}
+    updateChat();return;
+  }
+  if(t.dataset.phrase){
+    if(S.state!=="Composing"){toast("انتظر دورك قبل الإرسال");return}
+    doSend(t.dataset.phrase);return;
+  }
+  if(t.dataset.rep){
+    var r=store.get("reports",[]).filter(function(x){return String(x.id)===t.dataset.rep})[0];
+    if(r)renderSummary(r,true);return;
+  }
+  if(t.dataset.px){picStart(t.dataset.px);return}
+  if(t.dataset.pmode){var pr1=store.get("profile",{name:"",note:"",mode:"deaf"});pr1.mode=t.dataset.pmode;pr1.name=($("#pfName")||{}).value||pr1.name;pr1.note=($("#pfNote")||{}).value||pr1.note;store.set("profile",pr1);renderProfile();return}
+  if(t.dataset.pic){
+    var p=S.pic,a=t.dataset.pic;
+    if(a==="kind"){p.kind=t.dataset.v;p.step=0;p.ans={};renderPic()}
+    else if(a==="ans"){p.ans[p.step]=+t.dataset.v;p.step++;renderPic()}
+    else if(a==="back"){if(p.kind&&p.step>0){p.step--;delete p.ans[p.step]}else if(p.kind){p.kind="";p.ans={}}else{S.pendingPhoto="";renderHome();return}renderPic()}
+    else if(a==="send"){S.scenario=p.kind;S.picMode=true;S.picText=picSentence();if(S.proxyWho){S.mode=WHO[S.proxyWho].mode;S.picText="بلاغ نيابة عن شخص "+WHO[S.proxyWho].l+". "+S.picText}else{var pr0=store.get("profile",null);if(pr0&&pr0.mode&&MODES[pr0.mode])S.mode=pr0.mode}S.pendingProxy=!!S.proxyWho;startCall()}
+    return;
+  }
+  switch(t.dataset.act){
+    case "pic":S.pendingPhoto="";picStart("");break;
+    case "proxy":S.pendingPhoto="";renderProxy();break;
+    case "profile":renderProfile();break;
+    case "textrep":renderTextReport();break;
+    case "menu":menuOpen();break;
+    case "cam":camPick();break;
+    case "saveprofile":var pr2=store.get("profile",{mode:"deaf"});pr2.name=$("#pfName").value;pr2.note=$("#pfNote").value;store.set("profile",pr2);if(MODES[pr2.mode]){S.mode=pr2.mode;store.set("mode",S.mode)}toast("تم الحفظ");renderHome();break;
+    case "geo":
+      if(GPS.on()){GPS.update(refreshHome);break}
+      S.geo.lat+= (Math.random()-.5)*0.0006;S.geo.lng+=(Math.random()-.5)*0.0006;S.geo.acc=8+Math.floor(Math.random()*12);
+      plog("موقع","تحديث الموقع التجريبي، الدقة ± "+S.geo.acc+" م");refreshHome();break;
+    case "copyintro":copyText(MODES[S.mode].intro+" موقعي: "+S.geo.addr+".");break;
+    case "copytxt":var tx=$("#txt");copyText(tx&&tx.value?tx.value:"اكتب الرسالة أولاً");break;
+    case "togglelisten":
+      if(CL.want){CL.stop();store.set("liveListen",false);toast("تم إيقاف الاستماع")}
+      else{store.set("liveListen",true);if(S.state==="ListeningAndTranscribing"||S.state==="Composing")CL.start();else toast("سيبدأ الاستماع بعد العبارة التعريفية")}
+      CL.draw();break;
+    case "listen":lsStart();break;
+    case "listenstop":lsStop();break;
+    case "start":S.picMode=false;S.picText="";S.pendingProxy=false;S.pendingPhoto="";startCall();break;
+    case "sim":operatorReply();break;
+    case "end":endCall();break;
+    case "home":S.pendingPhoto="";renderHome();break;
+  }
+});
+$("#app").addEventListener("submit",function(e){
+  e.preventDefault();
+  var i=$("#txt");if(!i)return;
+  if(S.state!=="Composing"){toast("انتظر دورك قبل الإرسال");return}
+  var v=i.value;i.value="";doSend(v);
+});
+$("#app").addEventListener("input",function(e){
+  if(e.target.id!=="txt")return;
+  if(isRtt()){var pv=$("#rttPrev");if(pv)pv.textContent=e.target.value}
+  S.compSince=Date.now();
+  if(!S.typed){S.typed=true;plog("واجهة","رصد سلوكي: بدأت الكتابة بدل الكلام، الحالة المعتمدة "+MODES[S.mode].label)}
+});
+
+/* ---------- استماع المحادثة (صوت المتلقي إلى نص) ---------- */
+var CL={rec:null,want:false,paused:false,busy:false,t:null,
+  supported:function(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)},
+  start:function(){
+    if(!store.get("liveListen",true)||store.get("rtt",false)||isRelay())return;
+    if(!CL.supported()){addMsg("sys","هذا المتصفح لا يدعم الاستماع. استخدم Safari أو زر المحاكاة.");return}
+    CL.want=true;CL.paused=false;CL.run();CL.draw();
+  },
+  run:function(){
+    if(!CL.want||CL.paused||CL.busy)return;
+    var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+    var r=new R();CL.rec=r;
+    r.lang="ar-SA";r.continuous=true;r.interimResults=true;
+    r.onstart=function(){CL.busy=true;CL.live("يستمع إلى المتلقي...")};
+    r.onresult=function(e){
+      var interim="";
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        var tr=e.results[i][0].transcript;
+        if(e.results[i].isFinal)CL.got(tr.trim());else interim+=tr;
+      }
+      if(interim)CL.live(interim);
+    };
+    r.onerror=function(e){
+      var m={"not-allowed":"الميكروفون غير مسموح. اسمح له من إعدادات Safari.","service-not-allowed":"خدمة التعرف غير مسموحة.","audio-capture":"تعذّر التقاط الصوت.","network":"يلزم اتصال بالإنترنت للاستماع."};
+      if(m[e.error]){CL.want=false;addMsg("sys",m[e.error]+" يمكنك استخدام زر المحاكاة بدلاً من ذلك.");CL.draw()}
+    };
+    r.onend=function(){CL.busy=false;if(CL.want&&!CL.paused)setTimeout(CL.run,250)};
+    try{r.start()}catch(x){CL.busy=false}
+  },
+  pause:function(){
+    clearTimeout(CL.t);
+    if(!CL.want)return;
+    CL.paused=true;
+    if(CL.rec){try{CL.rec.abort()}catch(x){}}
+  },
+  resume:function(){
+    if(!CL.want)return;
+    clearTimeout(CL.t);
+    CL.t=setTimeout(function(){
+      if(!CL.want||!S.session||S.screen!=="chat")return;
+      CL.paused=false;CL.run();
+    },600);
+  },
+  stop:function(){
+    CL.want=false;CL.paused=false;clearTimeout(CL.t);
+    if(CL.rec){try{CL.rec.abort()}catch(x){}}
+    CL.rec=null;CL.busy=false;
+  },
+  live:function(t){
+    var l=$("#lineTxt");if(l&&S.state==="ListeningAndTranscribing")l.textContent=t;
+  },
+  got:function(text){
+    if(!text||!S.session||S.screen!=="chat")return;
+    if(S.state==="SpeakingToCall"||S.state==="IntroSpeaking")return;
+    var mode=MODES[S.mode];
+    addMsg("in",text,{status:"من الميكروفون"});
+    plog("صوت","تحويل كلام المتلقي إلى نص: "+text.slice(0,28));
+    if(S.state==="ListeningAndTranscribing"){
+      if(mode.alerts){flash();plog("واجهة","تنبيه بصري واهتزاز: وصل رد المتلقي")}
+      setLine(null);go("Composing");S.compSince=Date.now();S.typed=false;
+    }
+    updateChat();
+  },
+  draw:function(){
+    var b=$("#liveBtn");if(!b)return;
+    var on=store.get("liveListen",true)&&CL.want;
+    b.textContent=on?"الاستماع إلى المتلقي: يعمل (اضغط للإيقاف)":"الاستماع إلى المتلقي: متوقف (اضغط للتشغيل)";
+    b.setAttribute("aria-pressed",on);
+  }
+};
+
+/* ---------- وضع iPhone ---------- */
+var IPH=["فعّل النطق المباشر: الإعدادات ← تسهيلات الاستخدام ← النطق المباشر","فعّل الترجمة الفورية: الإعدادات ← تسهيلات الاستخدام ← الترجمة الفورية","اضبط الاختصار: ثلاث ضغطات على زر الجانب تفتح النطق المباشر","احفظ العبارة التعريفية وعباراتك في العبارات المفضلة"];
+function copyText(t){
+  function ok(){toast("تم النسخ. الصقه في النطق المباشر")}
+  function fb(){
+    var ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;opacity:0;top:0";
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var r=false;try{r=document.execCommand("copy")}catch(e){}
+    document.body.removeChild(ta);
+    if(r)ok();else toast("تعذّر النسخ تلقائياً")
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fb)}else fb();
+}
+document.addEventListener("change",function(e){
+  if(e.target&&e.target.id==="roomCode"){store.set("roomCode",e.target.value.trim().toLowerCase());toast("تم حفظ رمز الغرفة")}
+  if(e.target&&e.target.id==="panelTog"){store.set("panel",e.target.checked);document.body.classList.toggle("showPanel",e.target.checked);return}
+  if(e.target&&e.target.id==="gpsTog"){store.set("gps",e.target.checked);if(e.target.checked)GPS.update(refreshHome);else{S.geo.real=false;S.geo.lat=24.7136;S.geo.lng=46.6753;S.geo.acc=12;S.geo.addr="حي النخيل، الرياض";refreshHome()}return}
+  if(e.target&&e.target.id==="relayTog"){store.set("relay",e.target.checked);toast(e.target.checked?"مركز الترحيل مفعّل":"تم إيقاف مركز الترحيل")}
+  if(e.target&&e.target.id==="rttTog"){store.set("rtt",e.target.checked);toast(e.target.checked?"وضع النص الفوري مفعّل":"عاد وضع النطق")}
+  var i=e.target&&e.target.dataset&&e.target.dataset.chk;
+  if(i!==undefined)store.set("chk"+i,e.target.checked);
+});
+
+/* ---------- اختبار الاستماع ---------- */
+var LS={rec:null,on:false,fin:"",n:0};
+function lsSet(t){var e=$("#lsStatus");if(e)e.textContent=t}
+function lsShow(interim){var o=$("#lsOut");if(o)o.textContent=(LS.fin+" "+(interim||"")).trim()}
+function lsStart(){
+  var R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){lsSet("هذا المتصفح لا يدعم التعرف على الكلام. جرّب Safari.");return}
+  if(LS.on){return}
+  LS.fin="";LS.n=0;lsShow("");
+  var r=new R();LS.rec=r;
+  r.lang="ar-SA";r.continuous=true;r.interimResults=true;
+  r.onstart=function(){LS.on=true;lsSet("يستمع الآن... تحدّث أو دع المتلقي يتكلم عبر السبيكر")};
+  r.onresult=function(e){
+    var interim="";
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      var tr=e.results[i][0].transcript;
+      if(e.results[i].isFinal){LS.fin+=(LS.fin?" ":"")+tr.trim();LS.n++}else interim+=tr;
+    }
+    lsShow(interim);
+  };
+  r.onerror=function(e){
+    var m={"not-allowed":"الميكروفون غير مسموح. اسمح له من إعدادات الموقع، أو منعه النظام أثناء المكالمة.","service-not-allowed":"خدمة التعرف غير مسموحة (قد يمنعها النظام أثناء المكالمة).","no-speech":"لم يُسمع كلام. قرّب الهاتف أو ارفع صوت السبيكر.","audio-capture":"تعذّر التقاط الصوت، قد يكون الميكروفون مشغولاً بالمكالمة.","network":"يلزم اتصال بالإنترنت لهذه الخدمة.","aborted":"توقف الاستماع."};
+    lsSet("خطأ: "+(m[e.error]||e.error));
+  };
+  r.onend=function(){
+    if(LS.on&&LS.rec===r){try{r.start()}catch(x){LS.on=false;lsSet("توقف الاستماع. اضغط ابدأ مرة أخرى.")}}
+  };
+  try{r.start()}catch(x){lsSet("تعذّر البدء: "+x.message)}
+}
+function lsStop(){
+  LS.on=false;if(LS.rec){try{LS.rec.stop()}catch(x){}}
+  lsSet("تم الإيقاف. عدد الجمل المكتوبة: "+LS.n);
+}
+
+/* ---------- البدء ---------- */
+drawStates();voiceStatus();
+plog("واجهة","جاهز. اختر الحالة والسيناريو ثم ابدأ البلاغ.");
+menuInit();document.body.classList.toggle("showPanel",!!store.get("panel",false));
+renderHome();
+if(GPS.on())GPS.update(refreshHome);
+})();
+</script>
+</body>
+</html>
