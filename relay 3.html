@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>مركز ترحيل مُغِيث: شاشة الموظف (نموذج تجريبي)</title>
+<style>
+:root{--g:#0B6E4F;--g-d:#084F39;--g-l:#E3F2EC;--bg:#F4F6F9;--card:#fff;--ink:#13201B;--muted:#55626B;--line:#D5DCE3;--blue:#1B5FA8;--blue-l:#E6EFFA;--amber:#9A5B00;--amber-l:#FFF3DC;--red:#B42318;--f:'thmanyah sans','Readex Pro',Tahoma,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-family:var(--f);font-size:16px;line-height:1.6;color-scheme:light}
+header{background:var(--g);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0}
+header .sub{font-size:13px;opacity:.9}
+.badge{background:#fff;color:var(--g-d);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:700}
+main{display:grid;grid-template-columns:300px 1fr;gap:16px;padding:16px;max-width:1100px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:17px;margin:0 0 10px;color:var(--g-d)}
+.q{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.q button{width:100%;text-align:right;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer}
+.q button[aria-current="true"]{border-color:var(--g);background:var(--g-l)}
+.q .r{direction:ltr;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.q .m{font-size:13px;color:var(--muted)}
+.q .new{display:inline-block;background:var(--red);color:#fff;border-radius:99px;padding:0 8px;font-size:12px;margin-inline-start:6px}
+.empty{color:var(--muted);font-size:14px}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px}
+.info div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:14px}
+.info b{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.thread{display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow:auto;padding:4px}
+.msg{border:1.5px solid;border-radius:12px;padding:10px 12px}
+.msg small{display:block;font-size:12px;font-weight:700;margin-bottom:2px;opacity:.85}
+.msg.rep{background:#e8f5ef;border-color:#9fd3bd}
+.msg.emp{background:#f1f1f6;border-color:#c9c9d8}
+.msg .say{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{background:var(--g);color:#fff;border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.alt{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+.btn:disabled{opacity:.5;cursor:default}
+.done{color:var(--g-d);font-weight:700;font-size:14px}
+form{display:flex;gap:8px;margin-top:12px}
+input[type=text]{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.quick button{background:#fff;border:1.5px solid var(--g);color:var(--g-d);border-radius:99px;padding:5px 12px;font:inherit;font-size:14px;cursor:pointer}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0}
+.warn{background:var(--amber-l);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>مركز ترحيل مُغِيث: شاشة الموظف</h1><div class="sub">نموذج تجريبي مستقل عن تطبيق المبلّغ</div></div>
+  <span class="badge">محاكاة، لا تتصل بخدمات الطوارئ</span>
+</header>
+<div class="card" style="max-width:1068px;margin:16px auto 0" id="netBox">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+    <span style="font-weight:700">رمز غرفة الاستقبال:</span>
+    <b id="roomCode" dir="ltr" style="font-size:24px;letter-spacing:2px;color:var(--g-d)">------</b>
+    <button class="btn alt" type="button" id="newCode">رمز جديد</button>
+    <span id="netSt" style="font-size:14px;color:var(--muted)">جارٍ التهيئة...</span>
+  </div>
+  <p class="note" style="margin:8px 0 0">تتصل التطبيقات بهذه الغرفة تلقائياً، ولا يحتاج المبلّغ لأي إعداد. تصل كل البلاغات الجديدة إلى هذه الشاشة. (زر «رمز جديد» لغرفة خاصة، ويُدخل الرمز في إعدادات تطبيق المبلّغ.)</p>
+</div>
+<div class="card" id="sndBox" style="max-width:1068px;margin:12px auto 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <button class="btn" type="button" id="sndOn">🔔 اضغط لتفعيل صوت التنبيه</button>
+  <button class="btn alt" type="button" id="sndTest" hidden>اختبار الصوت</button>
+  <button class="btn alt" type="button" id="sndStop" hidden>إيقاف الرنين</button>
+  <span id="sndSt" class="empty">لن يرنّ الجهاز عند وصول بلاغ قبل تفعيل الصوت، لأن المتصفح يشترط ضغطة منك.</span>
+</div>
+<main>
+  <section class="card" aria-label="البلاغات الواردة">
+    <h2>البلاغات الواردة</h2>
+    <button class="btn alt" type="button" id="clearAll" hidden style="margin-bottom:10px">مسح الكل</button>
+    <ul class="q" id="queue"></ul>
+    <p class="empty" id="qEmpty">لا توجد بلاغات. عند وصول بلاغ جديد سيظهر هنا ككرت مستقل.</p>
+  </section>
+  <section class="card" aria-label="البلاغ المفتوح" id="detail">
+    <h2>البلاغ المفتوح</h2>
+    <p class="empty">اختر بلاغاً من القائمة.</p>
+  </section>
+</main>
+<script>
+(function(){
+var KEY="mughith.relayHub";
+var $=function(s){return document.querySelector(s)};
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var mem={sessions:{},msgs:[]};
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY));if(v&&v.sessions&&v.msgs)return v}catch(e){}return mem}
+function save(h){mem=h;try{localStorage.setItem(KEY,JSON.stringify(h))}catch(e){}}
+var cur=null,seen={},imgs={};
+var EMO={help:"❓",flame:"🔥",ambulance:"🚑",user:"👤","map-pin":"📍",check:"⏳","fire-hydrant":"🚒","shield-check":"👮",camera:"📷"};
+var Net={def:"mgq7k2x9",code:"",sinceMap:{},okMap:{},t:null,
+  bases:function(){return window.NTFY_BASE?[window.NTFY_BASE]:["https://ntfy.sh","https://ntfy.envs.net"]},
+  gen:function(){var al="abcdefghjkmnpqrstuvwxyz23456789",c="";for(var i=0;i<6;i++)c+=al[Math.floor(Math.random()*al.length)];return c},
+  post:function(o){if(!Net.code)return;Net.bases().forEach(function(b){try{fetch(b+"/mughith-demo-"+Net.code,{method:"POST",body:JSON.stringify(o)}).catch(function(){})}catch(e){}})},
+  start:function(code){
+    Net.code=code;var t0=String(Math.floor(Date.now()/1000));Net.sinceMap={};Net.okMap={};Net.bases().forEach(function(b){Net.sinceMap[b]=t0});
+    try{localStorage.setItem("mughith.relayRoom",code)}catch(e){}
+    $("#roomCode").textContent=code;
+    clearInterval(Net.t);Net.poll();Net.t=setInterval(Net.poll,6000);
+  },
+  poll:function(){
+    Net.bases().forEach(function(b){
+      fetch(b+"/mughith-demo-"+Net.code+"/json?poll=1&since="+encodeURIComponent(Net.sinceMap[b]||"all")).then(function(r){
+        if(!r.ok)throw new Error("bad");return r.text();
+      }).then(function(t){
+        Net.okMap[b]=1;Net.stat();
+        var h=load(),ch=false;
+        t.split("\n").forEach(function(line){
+          if(!line.trim())return;
+          try{
+            var d=JSON.parse(line);if(d.id)Net.sinceMap[b]=d.id;if(d.event!=="message")return;
+            var x=JSON.parse(d.message);if(!x||x.from!=="rep")return;
+            if(x.kind==="session"){if(!h.sessions[x.sid]){x.meta.started=x.ts||Date.now();h.sessions[x.sid]=x.meta;if(!cur)cur=String(x.sid);ch=true}}
+            else if(x.kind==="msg"){if(h.sessions[x.sid]&&!h.msgs.some(function(m){return m.id===x.id})){h.msgs.push(x);ch=true}}
+            else if(x.kind==="imgchunk"){
+            var im=imgs[x.iid]||(imgs[x.iid]={n:x.n,p:{},c:0});
+            if(im.p[x.i]===undefined){im.p[x.i]=x.d;im.c++}
+            if(im.c===im.n&&h.sessions[x.sid]&&!h.msgs.some(function(m){return m.id===x.iid})){
+              var full="";for(var q=0;q<im.n;q++)full+=im.p[q];
+              h.msgs.push({id:x.iid,sid:x.sid,from:"rep",kind:"msg",text:"صورة من المبلّغ",img:full,ts:Date.now(),ack:false});ch=true;
+            }
+          }
+          else if(x.kind==="end"){if(h.sessions[x.sid]&&!h.sessions[x.sid].ended){h.sessions[x.sid].ended=true;ch=true}}
+          }catch(err){}
+        });
+        if(ch){save(h);render()}
+      }).catch(function(){Net.okMap[b]=0;Net.stat()});
+    });
+  },
+  stat:function(){
+    var any=Net.bases().some(function(b){return Net.okMap[b]});
+    $("#netSt").textContent=any?"متصل وبانتظار البلاغات":"تعذّر الاتصال بالخادم، يعيد المحاولة...";
+    $("#netSt").style.color=any?"var(--g-d)":"var(--red)";
+  }
+};
+function tm(t){if(!t)return"";var d=new Date(t);return d.toLocaleTimeString("ar-SA",{hour:"2-digit",minute:"2-digit"})}
+function nav(d){
+  var h=load(),ids=Object.keys(h.sessions).sort(function(a,b){return b-a}),i=ids.indexOf(String(cur));
+  var nx=ids[i+1],pv=ids[i-1];
+  return '<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap"><button class="btn alt" type="button" data-go="'+(pv||"")+'"'+(pv?'':' disabled')+'>البلاغ الأحدث</button><button class="btn alt" type="button" data-go="'+(nx||"")+'"'+(nx?'':' disabled')+'>البلاغ الأقدم</button><span class="empty">بلاغ '+(ids.length-i)+' من '+ids.length+'</span></div>';
+}
+function render(){
+  var h=load(),ids=Object.keys(h.sessions).sort(function(a,b){return b-a});
+  var q=$("#queue");
+  var cl=$("#clearAll");if(cl)cl.hidden=ids.length===0;
+  q.innerHTML=ids.map(function(id){
+    var s=h.sessions[id],n=h.msgs.filter(function(m){return m.sid==id&&m.from==="rep"&&!m.ack}).length;
+    return '<li><button data-sid="'+id+'" aria-current="'+(String(cur)===id)+'"><span class="r">'+esc(s.ref)+(n?'<span class="new">'+n+' جديد</span>':'')+'</span><span class="m">'+esc(s.modeLabel)+(s.proxy?' · نيابة':'')+' · '+esc(s.scLabel)+(s.ended?' · منتهٍ':'')+'</span><span class="m">'+esc(s.addr)+' · '+tm(s.started)+'</span></button></li>';
+  }).join("");
+  $("#qEmpty").hidden=ids.length>0;
+  var d=$("#detail");
+  if(!cur||!h.sessions[cur]){d.innerHTML='<h2>البلاغ المفتوح</h2><p class="empty">'+(ids.length?'اختر بلاغاً من القائمة.':'لا توجد بلاغات بعد. ستظهر هنا فور وصولها.')+'</p>';return}
+  var s=h.sessions[cur],ms=h.msgs.filter(function(m){return String(m.sid)===String(cur)&&m.kind!=="ack"});
+  var keepVal=($("#reply")||{}).value||"";
+  d.innerHTML='<h2>البلاغ '+esc(s.ref)+'</h2>'+nav()+
+   (s.ended?'<div class="warn">أنهى المبلّغ البلاغ.</div>':'')+
+   '<div class="info"><div><b>حالة المبلّغ</b>'+esc(s.modeLabel)+(s.proxy?' (بلاغ بالنيابة)':'')+'</div><div><b>السيناريو</b>'+esc(s.scLabel)+'</div><div><b>الموقع الواصل</b>'+esc(s.addr)+'</div><div><b>الإحداثيات</b><span dir="ltr">'+esc(s.coords)+'</span></div></div>'+
+   '<div class="thread" id="thread">'+ms.map(function(m){
+      if(m.from==="rep"){
+        return '<div class="msg rep"><small>'+(m.img?'يصل من المبلّغ (صورة)':'يصل من المبلّغ (نص)')+'</small>'+(m.img?'<img src="'+m.img+'" alt="صورة من المبلّغ" style="max-width:100%;border-radius:10px;display:block;margin:4px 0">':'')+esc(m.text)+
+          '<div class="say">'+(m.ack?'<span class="done">✓ نُطقت إلى 911</span>':'<button class="btn" data-ack="'+m.id+'">نطقتها إلى 911</button>')+'</div></div>';
+      }
+      return '<div class="msg emp"><small>ردّ المتلقي في 911 (كتبه الموظف)</small>'+(m.icon?(EMO[m.icon]||'')+' ':'')+esc(m.text)+'</div>';
+   }).join("")+'</div>'+
+   (s.ended?'':'<form id="rf"><input type="text" id="reply" placeholder="اكتب ما قاله المتلقي في 911..." autocomplete="off" maxlength="300"><button class="btn" type="submit">أرسل للمبلّغ</button></form>'+
+   '<div class="quick" id="quick"></div>')+
+   '<p class="note">يرى المبلّغ ما تكتبه فوراً على هاتفه، ويرى أيضاً متى نطقت رسالته إلى 911.</p>';
+  var qk=$("#quick");
+  if(qk){
+    [["help","هل أنت بخير؟","❓"],["flame","هل الحريق في منزل أم في مبنى؟","🔥"],["ambulance","كم عدد المصابين؟","🩸"],["user","هل المصاب واعٍ؟","👤"],["map-pin","هل موقعك صحيح؟","📍"],["check","ابقَ مكانك. الفرق في الطريق إليك.","⏳"],["ambulance","الإسعاف في الطريق.","🚑"],["fire-hydrant","الدفاع المدني في الطريق.","🚒"],["shield-check","الشرطة في الطريق.","👮"],["camera","أرسل صورة بالكاميرا إن أمكن.","📷"]].forEach(function(t){
+      var b=document.createElement("button");b.type="button";b.textContent=t[2]+" "+t[1];b.onclick=function(){send(t[1],t[0])};qk.appendChild(b);
+    });
+  }
+  var r=$("#reply");if(r&&keepVal){r.value=keepVal}
+  var th=$("#thread");if(th)th.scrollTop=th.scrollHeight;
+}
+function send(text,icon){
+  text=(text||"").trim();if(!text||!cur)return;
+  var h=load();
+  h.msgs.push({id:cur+"-e"+Date.now(),sid:cur,from:"emp",kind:"reply",text:text,icon:icon||"",ts:Date.now()});
+  save(h);Net.post(h.msgs[h.msgs.length-1]);render();
+}
+document.addEventListener("click",function(e){
+  var g=e.target.closest("[data-go]");
+  if(g&&g.dataset.go){cur=g.dataset.go;render();return}
+  if(e.target.id==="clearAll"){save({sessions:{},msgs:[]});cur=null;Snd.opened={};render();return}
+  var q=e.target.closest("[data-sid]");
+  if(q){cur=q.dataset.sid;render();return}
+  var a=e.target.closest("[data-ack]");
+  if(a){
+    var h=load();
+    h.msgs.forEach(function(m){if(m.id===a.dataset.ack)m.ack=true});
+    h.msgs.push({id:a.dataset.ack+"-ack",sid:cur,from:"emp",kind:"ack",ref:a.dataset.ack,ts:Date.now()});
+    save(h);Net.post(h.msgs[h.msgs.length-1]);render();
+  }
+});
+document.addEventListener("submit",function(e){
+  if(e.target.id!=="rf")return;e.preventDefault();
+  var i=$("#reply"),v=i.value;i.value="";send(v);
+});
+window.addEventListener("storage",function(e){if(e.key===KEY)render()});
+setInterval(function(){
+  var h=load(),ids=Object.keys(h.sessions);
+  if(!cur&&ids.length){cur=ids.sort(function(a,b){return b-a})[0]}
+  var cnt=JSON.stringify(h).length;
+  if(setInterval.last!==cnt){setInterval.last=cnt;render()}
+},1000);
+document.addEventListener("click",function(e){if(e.target.id==="newCode"){var h={sessions:{},msgs:[]};save(h);cur=null;Snd.opened={};Net.start(Net.gen());render()}});
+
+/* ---------- تنبيه صوتي ---------- */
+var Snd={ctx:null,on:false,opened:{},ringT:null,lastMsgCount:null,flashT:null,
+  enable:function(){
+    try{
+      if(!Snd.ctx){var AC=window.AudioContext||window.webkitAudioContext;Snd.ctx=new AC()}
+      if(Snd.ctx.state==="suspended")Snd.ctx.resume();
+      Snd.on=true;Snd.ui();return true;
+    }catch(e){$("#sndSt").textContent="تعذّر تشغيل الصوت في هذا المتصفح.";return false}
+  },
+  tone:function(f1,f2,t0,dur,vol){
+    var c=Snd.ctx;if(!c||!Snd.on)return;
+    var g=c.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+0.02);g.gain.setValueAtTime(vol,t0+dur-0.03);g.gain.linearRampToValueAtTime(0,t0+dur);
+    g.connect(c.destination);
+    [f1,f2].forEach(function(f){var o=c.createOscillator();o.type="sine";o.frequency.value=f;o.connect(g);o.start(t0);o.stop(t0+dur)});
+  },
+  ring:function(){
+    if(!Snd.on||!Snd.ctx)return;
+    if(Snd.ctx.state==="suspended")Snd.ctx.resume();
+    var t=Snd.ctx.currentTime+0.05;
+    Snd.tone(440,480,t,0.45,0.35);Snd.tone(440,480,t+0.6,0.45,0.35);
+  },
+  beep:function(){
+    if(!Snd.on||!Snd.ctx)return;
+    if(Snd.ctx.state==="suspended")Snd.ctx.resume();
+    var t=Snd.ctx.currentTime+0.05;Snd.tone(880,880,t,0.18,0.3);Snd.tone(1175,1175,t+0.24,0.18,0.3);
+  },
+  pending:function(){
+    var h=load();
+    return Object.keys(h.sessions).filter(function(id){return !Snd.opened[id]&&!h.sessions[id].ended});
+  },
+  tick:function(){
+    var p=Snd.pending();
+    if(p.length){
+      if(!Snd.ringT){Snd.ring();Snd.ringT=setInterval(function(){if(Snd.pending().length)Snd.ring();else Snd.stop()},2400);Snd.flash(true)}
+    }else Snd.stop();
+    $("#sndStop").hidden=!p.length;
+    var h=load(),n=h.msgs.filter(function(m){return m.from==="rep"}).length;
+    if(Snd.lastMsgCount!==null&&n>Snd.lastMsgCount&&!p.length)Snd.beep();
+    Snd.lastMsgCount=n;
+  },
+  stop:function(){clearInterval(Snd.ringT);Snd.ringT=null;Snd.flash(false);$("#sndStop").hidden=true},
+  flash:function(on){
+    clearInterval(Snd.flashT);
+    if(!on){document.title=Snd.title;return}
+    var k=0;Snd.flashT=setInterval(function(){document.title=(k++%2)?Snd.title:"🔔 بلاغ جديد وارد"},800);
+  },
+  ui:function(){
+    $("#sndOn").hidden=Snd.on;$("#sndTest").hidden=!Snd.on;
+    $("#sndSt").textContent=Snd.on?"الصوت مفعّل: يرنّ الجهاز عند وصول بلاغ جديد حتى تفتحه، ويصدر نغمة قصيرة عند كل رسالة جديدة.":"لن يرنّ الجهاز عند وصول بلاغ قبل تفعيل الصوت، لأن المتصفح يشترط ضغطة منك.";
+  }
+};
+Snd.title=document.title;
+document.addEventListener("click",function(e){
+  var id=e.target.id;
+  if(id==="sndOn"){Snd.enable();Snd.beep()}
+  else if(id==="sndTest"){Snd.ring()}
+  else if(id==="sndStop"){Snd.pending().forEach(function(x){Snd.opened[x]=1});Snd.tick()}
+  else{
+    if(!Snd.on&&Snd.ctx===null){}
+    var q=e.target.closest("[data-sid],[data-go]");
+    if(q){var sid=q.dataset.sid||q.dataset.go;if(sid){Snd.opened[sid]=1;setTimeout(Snd.tick,0)}}
+  }
+});
+setInterval(Snd.tick,700);
+Snd.ui();
+var saved="";try{saved=localStorage.getItem("mughith.relayRoom")||""}catch(e){}
+save({sessions:{},msgs:[]});
+Net.start(saved||Net.def);
+render();
+})();
+</script>
+</body>
+</html>
